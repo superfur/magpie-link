@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -103,5 +104,38 @@ func TestPanelAccessControl(t *testing.T) {
 	case <-tun.kick:
 	default:
 		t.Fatal("reconnect was not requested")
+	}
+}
+
+func TestWaitPanelAndBusyPort(t *testing.T) {
+	hold, e := net.Listen("tcp4", "127.0.0.1:0") // 占住转发端口，模拟已有实例
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer hold.Close()
+	spot, e := net.Listen("tcp4", "127.0.0.1:0")
+	if e != nil {
+		t.Fatal(e)
+	}
+	p := Profile{LocalPort: hold.Addr().(*net.TCPAddr).Port, PanelPort: spot.Addr().(*net.TCPAddr).Port}
+	spot.Close()
+	if e := p.serve(false); !errors.Is(e, errBusy) {
+		t.Fatalf("a taken port must be reported as busy: %v", e)
+	}
+	if p.waitPanel(300 * time.Millisecond) {
+		t.Fatal("no panel is running yet")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() { // 面板稍后才就绪
+		time.Sleep(400 * time.Millisecond)
+		l, e := net.Listen("tcp4", loopback(p.PanelPort))
+		if e != nil {
+			return
+		}
+		(&panel{p: p, t: newTunnel(), started: time.Now()}).serve(ctx, l)
+	}()
+	if !p.waitPanel(5 * time.Second) {
+		t.Fatal("the panel came up but was not noticed")
 	}
 }

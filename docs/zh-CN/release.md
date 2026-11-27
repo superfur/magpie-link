@@ -8,8 +8,8 @@
 4. 确认要发布的提交在远端可见，再给它打标签：
 
    ```sh
-   git tag v0.2.0
-   git push origin v0.2.0
+   git tag v0.2.1
+   git push origin v0.2.1
    ```
 
 5. `release` 任务会校验六个包，创建同名 GitHub Release，并附上 ZIP 和 `SHA256SUMS`。用户可以在 Releases 页选择系统和处理器。发布权限来自工作流的 `contents: write`，若组织禁用写权限，请由仓库管理员调整。

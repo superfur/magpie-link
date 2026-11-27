@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -258,6 +259,25 @@ func (p Profile) panelState() *tunnelState {
 		return nil
 	}
 	return s.Tunnel
+}
+
+// errBusy 标记"转发端口已被占用"，ui 命令据此改为等待已有实例。
+var errBusy = errors.New("busy")
+
+type busy struct{ error }
+
+func (busy) Is(target error) bool { return target == errBusy }
+
+// waitPanel 等待正在运行的实例的面板就绪。
+func (p Profile) waitPanel(limit time.Duration) bool {
+	for deadline := time.Now().Add(limit); ; time.Sleep(200 * time.Millisecond) {
+		if p.panelState() != nil {
+			return true
+		}
+		if time.Now().After(deadline) {
+			return false
+		}
+	}
 }
 
 func openBrowser(url string) error {

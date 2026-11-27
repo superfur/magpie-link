@@ -146,7 +146,21 @@ func run() error {
 				fmt.Println(p.panelURL())
 				return openBrowser(p.panelURL())
 			}
-			return p.serve(true)
+			e := p.serve(true)
+			if !errors.Is(e, errBusy) {
+				return e
+			}
+			// 端口已被占用：多半是后台实例刚启动、面板还没就绪，等它而不是报错。
+			if !p.waitPanel(10 * time.Second) {
+				return e
+			}
+			fmt.Println(p.panelURL())
+			return openBrowser(p.panelURL())
+		case "wait": // 供安装脚本使用：等后台实例的面板就绪
+			if !p.waitPanel(20 * time.Second) {
+				return errors.New(tr("the background instance did not come up in time; check its log", "后台实例没有及时就绪，请查看它的日志"))
+			}
+			return nil
 		case "reconnect":
 			req, _ := http.NewRequest("POST", p.panelURL()+"api/reconnect", nil)
 			req.Header.Set("X-Magpie-Link", "1")
@@ -230,7 +244,7 @@ func (p Profile) serve(open bool) error {
 	local := loopback(p.LocalPort)
 	listener, e := net.Listen("tcp4", local)
 	if e != nil {
-		return fmt.Errorf(tr("cannot listen on %s; an existing tunnel may be using it (versions without the panel need a reinstall after upgrading). Check with status: %w", "监听 %s 失败，旧隧道可能正在使用它（旧版本没有图形面板，升级后重新安装即可）。可运行 status 检查：%w"), local, e)
+		return busy{fmt.Errorf(tr("cannot listen on %s; an existing tunnel may be using it (versions without the panel need a reinstall after upgrading). Check with status: %w", "监听 %s 失败，旧隧道可能正在使用它（旧版本没有图形面板，升级后重新安装即可）。可运行 status 检查：%w"), local, e)}
 	}
 	defer listener.Close()
 	secret, e := p.secret("password", false, false)

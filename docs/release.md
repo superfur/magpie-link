@@ -8,8 +8,8 @@
 4. Make sure the commit to release is visible on the remote, then tag it:
 
    ```sh
-   git tag v0.2.0
-   git push origin v0.2.0
+   git tag v0.2.1
+   git push origin v0.2.1
    ```
 
 5. The `release` job verifies the six packages, creates a GitHub Release with the same name and attaches the ZIPs and `SHA256SUMS`. Users pick their system and CPU on the Releases page. The permission comes from the workflow's `contents: write`; if your organisation disables write access, a repository administrator has to change that.

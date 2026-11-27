@@ -46,5 +46,7 @@ UNIT
   systemctl --user restart magpie-link.service
   ;;
 esac
+# 等后台实例就绪再返回，避免紧接着运行 ui 时另起一个前台实例抢占端口。
+"$dest" wait || echo 'The service has not answered yet; check its log before running "magpie-link ui". 后台服务尚未就绪，运行 ui 前请先查看日志。' >&2
 echo 'Installed and started. Open the panel with: ~/.local/bin/magpie-link ui'
 echo '已安装并启动。打开图形面板：~/.local/bin/magpie-link ui'

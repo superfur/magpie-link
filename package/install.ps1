@@ -16,4 +16,6 @@ $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -Ru
 $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
 Start-ScheduledTask -TaskName $name
+& $exe wait
+if ($LASTEXITCODE -ne 0) { Write-Warning 'The background task has not answered yet; check forward.log before running ui.' }
 Write-Host "Installed and started. Open the panel with: & '$exe' ui"

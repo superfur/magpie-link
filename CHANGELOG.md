@@ -1,5 +1,12 @@
 # Changelog · 更新日志
 
+## 0.2.1 — 2026-11-27
+
+### Fixed · 修复
+
+- `magpie-link ui` run right after the install script could start a second, foreground tunnel that took the port from the background service. `ui` now waits for the instance that already holds the port, and the install scripts return only once the service answers.
+  安装脚本刚结束就运行 `magpie-link ui`，可能另起一个前台隧道并抢走后台服务的端口。现在 `ui` 会等待已占用端口的实例，安装脚本也会等服务就绪后再返回。
+
 ## 0.2.0 — 2026-11-27
 
 ### Added · 新增
