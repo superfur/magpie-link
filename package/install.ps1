@@ -1,0 +1,19 @@
+$ErrorActionPreference = 'Stop'
+$dir = Join-Path $env:LOCALAPPDATA 'MagpieLink'
+$name = 'MagpieLink'
+$user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+New-Item -Force -ItemType Directory -Path $dir | Out-Null
+$exe = Join-Path $dir 'magpie-link.exe'
+$source = Join-Path $PSScriptRoot 'magpie-link.exe'
+& $source setup
+if ($LASTEXITCODE -ne 0) { throw 'Check your local configuration and password store.' }
+$task = Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+if ($task) { Stop-ScheduledTask -InputObject $task }
+Copy-Item -Force -LiteralPath (Join-Path $PSScriptRoot 'magpie-link.exe') -Destination $exe
+$action = New-ScheduledTaskAction -Execute $exe -Argument 'background'
+$trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
+$principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+$settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+Start-ScheduledTask -TaskName $name
+Write-Host "Installed. Check with: & '$exe' status"

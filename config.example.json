@@ -1,0 +1,10 @@
+{
+  "ssh_address": "ssh.example.org:22",
+  "ssh_user": "example-user",
+  "ssh_host_fingerprint": "SHA256:REPLACE_WITH_VERIFIED_ED25519_FINGERPRINT",
+  "local_port": 13425,
+  "remote_port": 3425,
+  "model": "claude/claude-sonnet-4-6",
+  "small_model": "claude/claude-haiku-4-5",
+  "gateway_requires_token": false
+}
