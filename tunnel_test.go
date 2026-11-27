@@ -7,9 +7,84 @@ import (
 	"golang.org/x/crypto/ssh"
 	"io"
 	"net"
+	"sync/atomic"
 	"testing"
 	"time"
 )
+
+// 密码错误时不退出：停在 stopped，收到重连请求后用新凭据再试；手动重连会换一条新会话。
+func TestPauseOnRejectedLoginAndManualReconnect(t *testing.T) {
+	_, priv, _ := ed25519.GenerateKey(rand.Reader)
+	signer, _ := ssh.NewSignerFromKey(priv)
+	sc := &ssh.ServerConfig{PasswordCallback: func(_ ssh.ConnMetadata, b []byte) (*ssh.Permissions, error) {
+		if string(b) != "right" {
+			return nil, io.ErrUnexpectedEOF
+		}
+		return nil, nil
+	}}
+	sc.AddHostKey(signer)
+	l, e := net.Listen("tcp4", "127.0.0.1:0")
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer l.Close()
+	var sessions atomic.Int32
+	go func() {
+		for {
+			raw, e := l.Accept()
+			if e != nil {
+				return
+			}
+			go func() {
+				c, ch, r, e := ssh.NewServerConn(raw, sc)
+				if e != nil {
+					return
+				}
+				sessions.Add(1)
+				go ssh.DiscardRequests(r)
+				for range ch {
+				}
+				c.Close()
+			}()
+		}
+	}()
+	config := func(password string) *ssh.ClientConfig {
+		return &ssh.ClientConfig{User: "demo", Auth: []ssh.AuthMethod{ssh.Password(password)}, HostKeyCallback: ssh.FixedHostKey(signer.PublicKey())}
+	}
+	tun := newTunnel()
+	tun.renew = func() (*ssh.ClientConfig, error) { return config("right"), nil }
+	ctx, cancel := context.WithCancel(context.Background())
+	result := make(chan error, 1)
+	go func() { result <- tun.supervise(ctx, l.Addr().String(), config("wrong"), 10*time.Millisecond) }()
+	until := func(what string, ok func(tunnelState) bool) {
+		t.Helper()
+		for deadline := time.Now().Add(4 * time.Second); !ok(tun.snapshot()); time.Sleep(time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatalf("%s: %+v", what, tun.snapshot())
+			}
+		}
+	}
+	until("not paused", func(s tunnelState) bool { return s.Phase == phaseStopped && s.LastError == wrongLogin.Error() })
+	if tun.client(time.Second) != nil {
+		t.Fatal("a stopped tunnel must not make new requests wait")
+	}
+	tun.reconnect()
+	until("not connected", func(s tunnelState) bool { return s.Phase == phaseConnected && s.Connects == 1 && s.LastError == "" })
+	tun.reconnect()
+	until("not reconnected", func(s tunnelState) bool { return s.Phase == phaseConnected && s.Connects == 2 })
+	if s := tun.snapshot(); s.Drops != 0 || sessions.Load() != 2 || len(s.Events) < 4 {
+		t.Fatalf("unexpected history: %+v", s)
+	}
+	cancel()
+	select {
+	case e := <-result:
+		if e != nil {
+			t.Fatal(e)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("shutdown timed out")
+	}
+}
 
 func TestReconnectAndForward(t *testing.T) {
 	_, priv, _ := ed25519.GenerateKey(rand.Reader)
@@ -96,5 +171,37 @@ func TestReconnectAndForward(t *testing.T) {
 		}
 	case <-time.After(time.Second):
 		t.Fatal("shutdown timed out")
+	}
+}
+
+func TestKeepWarmOnlyProbesWhenIdle(t *testing.T) {
+	tun := newTunnel()
+	tun.active.Store(new(ssh.Client))
+	probes := make(chan struct{}, 8)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stop := make(chan struct{})
+	go func() { // 持续有流量时不应探测
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				tun.down.Add(1)
+				time.Sleep(time.Millisecond)
+			}
+		}
+	}()
+	go tun.keepWarm(ctx, 20*time.Millisecond, func() { probes <- struct{}{} })
+	select {
+	case <-probes:
+		t.Fatal("probed a busy tunnel")
+	case <-time.After(150 * time.Millisecond):
+	}
+	close(stop)
+	select {
+	case <-probes:
+	case <-time.After(2 * time.Second):
+		t.Fatal("idle tunnel was not probed")
 	}
 }

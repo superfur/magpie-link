@@ -1,21 +1,26 @@
-# 服务器准备
+# Server setup
 
-连接路径为「本机应用 → 本机回环端口 → SSH 入口 → 目标 Linux 上的 Magpie」。客户端主动发起 SSH，服务器只需开放已有 SSH 入口。Magpie 只监听目标机的 127.0.0.1。无需域名、HTTPS 入口，也无需服务器回连客户端。
+**English** · [简体中文](zh-CN/server.md)
 
-## 1. 确认模型服务
+The path is "your app → loopback port on your computer → SSH entry → Magpie on the target Linux host". The client opens the SSH connection, so the server only needs its existing SSH entry to be reachable. Magpie listens on `127.0.0.1` of the target host only. No domain name, no HTTPS endpoint and no connection back to the client are needed.
 
-在目标 Linux 的服务账号下安装组织选用的 Magpie 版本，按该版本说明配置并登录模型提供方。使用 Claude Code 提供方时，应在同一个账号下确认 Claude Code 已登录。Magpie 需要能出站访问提供方。若使用容器，确认 SSH 转发的目标与网关共享回环地址，或将容器端口仅发布到宿主机回环。
+![How Magpie Link works](images/workflow.png)
 
-在使用 3425 端口的配置下，登录目标机执行：
+## 1. Check the model service
+
+Install the Magpie version your organisation uses under the service account on the target Linux host, then configure it and sign in to the model provider as that version's instructions describe. With the Claude Code provider, make sure Claude Code is signed in under the same account. Magpie needs outbound access to the provider. If it runs in a container, make sure the SSH forwarding target shares the loopback address with the gateway, or publish the container port to the host loopback only.
+
+With a configuration that uses port 3425, sign in to the target host and run:
 
 ```sh
 ss -lnt 'sport = :3425'
 curl --noproxy '*' --fail --max-time 10 http://127.0.0.1:3425/v1/models
+curl --noproxy '*' --fail --max-time 10 http://127.0.0.1:3425/v1/magpie/quotas
 ```
 
-预期监听地址为 127.0.0.1:3425，模型响应包含非空 data 数组。将实际模型 ID 填入客户端。如果网关要求 bearer token，按网关配置为检查请求提供凭据，在客户端启用 gateway_requires_token，并通过交互式 token 命令录入。此工具只支持模型列表接口使用该认证方式或免认证的网关。
+The listening address should be `127.0.0.1:3425` and the model response should contain a non-empty `data` array; put the real model IDs into the client configuration. The third command is what the panel reads for the remaining quota. It is optional: a gateway without it still works, the panel just shows no quota. If the gateway requires a bearer token, supply it for these checks as the gateway is configured, set `gateway_requires_token` on the client and enter it with the interactive `token` command. The tool supports gateways whose model list uses that authentication or none.
 
-如果 Magpie 已安装用户级 magpie.service，可通过以下命令启用并检查。其他安装方式使用相应服务管理器。
+If Magpie is installed as the user-level `magpie.service`, enable and check it as follows. Other installations use their own service manager.
 
 ```sh
 systemctl --user enable --now magpie.service
@@ -23,23 +28,25 @@ systemctl --user status magpie.service
 journalctl --user -u magpie.service -n 50
 ```
 
-需要在没有交互登录时继续运行用户服务，可由管理员按组织策略为服务账号启用 linger。管理员执行 `loginctl enable-linger USERNAME`，将 USERNAME 替换为实际 Linux 账号。重新启动服务器后再次验证模型列表。
+To keep a user service running without an interactive login, an administrator can enable linger for the service account according to your organisation's policy: `loginctl enable-linger USERNAME`, with the real Linux account in place of `USERNAME`. Verify the model list again after a reboot.
 
-## 2. SSH 入口要求
+## 2. SSH entry requirements
 
-支持直接连接的 OpenSSH 或能将用户名路由到目标的 SSH 网关。客户端使用 SSH password 认证、ED25519 主机密钥和 direct-tcpip 本地转发。只支持交互式选机菜单、仅密钥认证或强制 MFA 的入口需要平台提供兼容的受管连接方式。
+A directly reachable OpenSSH server works, and so does an SSH gateway that routes by user name. The client uses SSH password authentication, an ED25519 host key and `direct-tcpip` local forwarding. Entries that only offer an interactive host menu, key-only authentication or mandatory MFA need a compatible managed connection from the platform.
 
-使用跳板网关时，请提供它支持的完整路由用户名，确认其转发请求落在目标机。客户端配置的指纹属于网络连接首先握手的入口。直连时管理员可在可信控制台执行：
+With a jump gateway, use the full routing user name it supports and confirm that its forwarding requests end up on the target host. The fingerprint in the client configuration belongs to the entry that the network connection reaches first. For a direct connection, an administrator can read it on a trusted console:
 
 ```sh
 ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub -E sha256
 ```
 
-若 SSH 在网关终止，请向网关管理员索取入口指纹。指纹轮换时先从可信渠道核验，再更新客户端配置并重新录入该连接的密码。
+If SSH terminates at a gateway, ask its administrator for the entry fingerprint. When the fingerprint is rotated, verify the new one through a trusted channel first, then update the client configuration and enter the password for that connection again.
 
-## 3. 自管 OpenSSH 的配置示例
+Some entries close sessions that carried no data for a few minutes, regardless of SSH keepalives. The client handles this with a small request whenever the tunnel was idle for two minutes; a hard limit on session duration simply shows up as a short reconnect.
 
-以下示例供管理员合并到现有 sshd 配置末尾，example-user 换成专用账号。已有平台网关应使用平台的授权设置。若组织要求多因素认证，请沿用组织策略。
+## 3. Example for a self-managed OpenSSH
+
+The following example is meant to be merged at the end of an existing sshd configuration; replace `example-user` with the dedicated account. A platform gateway should use the platform's own authorisation settings, and an organisation that requires multi-factor authentication should keep its policy.
 
 ```text
 Match User example-user
@@ -49,14 +56,15 @@ Match User example-user
 Match all
 ```
 
-检查生效规则中的 AuthenticationMethods 和 DisableForwarding 是否允许该连接。管理员用 `sshd -t` 验证语法，按发行版重载 ssh 或 sshd 服务，保留当前管理会话直至另开连接验证成功。[OpenSSH 配置参考](https://man.openbsd.org/sshd_config)
+Check that `AuthenticationMethods` and `DisableForwarding` in the effective rules allow this connection. Validate the syntax with `sshd -t`, reload `ssh` or `sshd` as your distribution requires, and keep the current administrative session open until a second connection has been verified. [OpenSSH configuration reference](https://man.openbsd.org/sshd_config)
 
-## 4. 故障定位
+## 4. Troubleshooting
 
-| 现象 | 检查位置 |
+| Symptom | Where to look |
 |---|---|
-| SSH 连接被拒绝或握手超时 | 客户端到 SSH 入口的网络、端口、防火墙及平台访问策略 |
-| 主机指纹不匹配 | 核实网关身份和密钥轮换记录 |
-| 密码被拒绝 | SSH 入口用户名、路由、认证方式和客户端保存的密码 |
-| SSH 已连接，status 失败 | 网关转发权限、目标服务所在主机、模型接口端口和 token |
-| 退出服务器后失效 | Magpie 用户服务状态、linger 和提供方登录有效期 |
+| SSH connection refused or handshake timeout | Network from the client to the SSH entry, port, firewall and the platform's access policy |
+| Host fingerprint mismatch | The gateway's identity and its key rotation record |
+| Password rejected | User name at the SSH entry, routing, authentication method and the password stored on the client |
+| SSH connected, `status` fails | Forwarding permission at the gateway, the host the target service runs on, the model endpoint's port and the token |
+| Sessions closed by the server at regular intervals | Idle or session limits at the SSH entry; the panel's event log shows the reason and timing |
+| Stops working after you log out of the server | State of the Magpie user service, linger and how long the provider sign-in stays valid |

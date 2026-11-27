@@ -8,6 +8,13 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
+DOCUMENTS = (
+    "README.md", "README.zh-CN.md", "LICENSE", "CHANGELOG.md", "THIRD-PARTY-NOTICES.txt", "config.example.json",
+    "docs/client.md", "docs/server.md", "docs/release.md",
+    "docs/zh-CN/client.md", "docs/zh-CN/server.md", "docs/zh-CN/release.md",
+    "docs/images/workflow.png", "docs/images/workflow.zh-CN.png",
+    "docs/images/panel.png", "docs/images/panel.zh-CN.png",
+)
 
 
 def main():
@@ -28,8 +35,7 @@ def main():
                 archive = Path(tmp) / f"magpie-link-{system}-{arch}.zip"
                 with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as package:
                     package.write(binary, name)
-                    for file in ("README.md", "docs/server.md", "docs/client.md", "docs/release.md",
-                                 "THIRD-PARTY-NOTICES.txt", "config.example.json"):
+                    for file in DOCUMENTS:
                         package.write(ROOT / file, file)
                     for file in (("install.cmd", "install.ps1") if windows else ("install.sh",)):
                         package.write(ROOT / "package" / file, file)

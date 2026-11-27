@@ -1,0 +1,22 @@
+# 发布手册
+
+[English](../release.md) · **简体中文**
+
+1. 将本项目目录作为仓库根目录。第一次提交前运行 `git status --short`，确认只包含项目文件。个人配置由 `init` 建在系统用户目录中。`dist/` 是本地生成物，工作流会重新构建。
+2. 新版本号要在三处保持一致：`lang.go` 里的 `version`、`CHANGELOG.md` 里的新章节、即将创建的标签。标签与 `lang.go` 不一致时，工作流会拒绝打包。
+3. 推送代码后，打开 Actions → Test and package。三个平台的测试通过后，`package` 任务会上传 `release-files`，可从对应运行页面下载。也可以在 Actions 页手动选择 Run workflow。
+4. 确认要发布的提交在远端可见，再给它打标签：
+
+   ```sh
+   git tag v0.2.0
+   git push origin v0.2.0
+   ```
+
+5. `release` 任务会校验六个包，创建同名 GitHub Release，并附上 ZIP 和 `SHA256SUMS`。用户可以在 Releases 页选择系统和处理器。发布权限来自工作流的 `contents: write`，若组织禁用写权限，请由仓库管理员调整。
+6. 下载后可将 `SHA256SUMS` 中对应文件的一行与本机计算值比较。macOS 用 `shasum -a 256`，Linux 用 `sha256sum`，Windows PowerShell 用 `Get-FileHash -Algorithm SHA256`。
+
+安装包按 `scripts/package.py` 里的清单收录程序、安装脚本、中英文文档、示例配置和第三方许可。项目本身以 MIT 许可证发布（见 `LICENSE`）。
+
+## 更新图片
+
+`python3 scripts/diagram.py` 生成 `docs/images/workflow.svg` 和 `workflow.zh-CN.svg`。README 使用的 PNG 是把这两个 SVG 在浏览器里按 1280×800 渲染得到的。面板截图用真实页面加示例数据截取，因此不会包含个人账号或服务器地址。

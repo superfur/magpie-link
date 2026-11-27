@@ -1,15 +1,22 @@
-# 在 GitHub 上分发
+# Releasing
 
-1. 将本项目目录作为仓库根目录。第一次提交前运行 `git status --short`，确认只包含项目文件。个人配置由 init 建在系统用户目录中。dist/ 是本地生成物，工作流会重新构建。
-2. 推送代码后，打开 Actions → Test and package。在三个平台的测试通过后，package 任务会上传 release-files，可从对应运行页面下载。在 Actions 页也可手动选择 Run workflow。
-3. 确认要发布的提交在远端可见，再给该提交打一个新版本标签。例如：
+**English** · [简体中文](zh-CN/release.md)
 
-```sh
-git tag v0.1.0
-git push origin v0.1.0
-```
+1. Use this project folder as the repository root. Before the first commit run `git status --short` and make sure only project files are included. Personal configuration is created by `init` in the user's own folder. `dist/` is local build output; the workflow builds it again.
+2. Set the new version in three places and keep them identical: `version` in `lang.go`, a new section in `CHANGELOG.md`, and the tag you are about to create. The workflow refuses to package a tag that does not match `lang.go`.
+3. After pushing, open Actions → Test and package. Once the tests pass on all three systems, the `package` job uploads `release-files`, which you can download from the run page. You can also start the workflow by hand with Run workflow.
+4. Make sure the commit to release is visible on the remote, then tag it:
 
-4. release 任务会校验六个包，创建同名 GitHub Release，并附上 ZIP 和 SHA256SUMS。用户可以在 Releases 页选择系统和处理器。后续版本使用新标签。发布权限来自工作流的 contents: write，若组织禁用写权限，请由仓库管理员调整。
-5. 下载后可将 SHA256SUMS 中对应文件的一行与本机计算值比较。macOS 用 shasum -a 256，Linux 用 sha256sum，Windows PowerShell 用 Get-FileHash -Algorithm SHA256。
+   ```sh
+   git tag v0.2.0
+   git push origin v0.2.0
+   ```
 
-安装包按清单收录程序、安装脚本、文档、示例配置和第三方许可。应用自身的开源许可证由仓库所有者在公开分发前选择。
+5. The `release` job verifies the six packages, creates a GitHub Release with the same name and attaches the ZIPs and `SHA256SUMS`. Users pick their system and CPU on the Releases page. The permission comes from the workflow's `contents: write`; if your organisation disables write access, a repository administrator has to change that.
+6. After downloading, compare the matching line of `SHA256SUMS` with a locally computed value: `shasum -a 256` on macOS, `sha256sum` on Linux, `Get-FileHash -Algorithm SHA256` in Windows PowerShell.
+
+Each package contains the program, the install scripts, the documentation in both languages, the example configuration and the third-party notices, taken from an explicit list in `scripts/package.py`. The project itself is released under the MIT License (`LICENSE`).
+
+## Refreshing the pictures
+
+`python3 scripts/diagram.py` writes `docs/images/workflow.svg` and `workflow.zh-CN.svg`. The PNG copies used by the README are those SVGs rendered at 1280×800 in a browser. The panel screenshots are taken from the real page with sample data, so they never contain a personal account or server address.

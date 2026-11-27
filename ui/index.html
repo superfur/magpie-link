@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Magpie Link</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314181d'/%3E%3Cpath d='M7 21 16 9l9 12' fill='none' stroke='%2359a6f5' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='22' r='2.4' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f3f1ec; --surface: #fffefb; --sunk: #ebe8e1; --line: #d9d5cb;
+  --ink: #15181c; --ink-2: #5d6168; --ink-3: #8b8e94;
+  --accent: #257de0; --accent-track: #cce3fd; --accent-ink: #1757ac;
+  --good: #0aac23; --good-ink: #006c10; --warn: #fbb315; --warn-track: #fdecc2; --warn-ink: #8a5a00;
+  --crit: #dc3c3d; --crit-track: #f8d4d4; --crit-ink: #b02526;
+  --shadow: 0 1px 0 rgba(21,24,28,.04), 0 8px 24px -16px rgba(21,24,28,.25);
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  --sans: "Avenir Next", "Segoe UI Variable Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0f1215; --surface: #171b20; --sunk: #1e242a; --line: #2b323a;
+    --ink: #eef0f2; --ink-2: #a3a9b1; --ink-3: #747b84;
+    --accent: #338ced; --accent-track: #0e3d7e; --accent-ink: #84b9f3;
+    --good: #0aac23; --good-ink: #4fd364; --warn: #fbb315; --warn-track: #4d3a0c; --warn-ink: #fbb315;
+    --crit: #dc3c3d; --crit-track: #4a1c1d; --crit-ink: #f08a8a;
+    --shadow: 0 1px 0 rgba(255,255,255,.03) inset;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+body::before { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .5;
+  background: radial-gradient(1200px 500px at 85% -10%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%); }
+.wrap { position: relative; max-width: 1120px; margin: 0 auto; padding: 28px 24px 64px; }
+header { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
+.brand { display: flex; align-items: baseline; gap: 10px; font: 600 20px/1 var(--sans); letter-spacing: -.01em; }
+.brand small { font: 12px var(--mono); color: var(--ink-3); letter-spacing: 0; }
+.spacer { flex: 1; }
+.stamp { font: 12px var(--mono); color: var(--ink-3); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: none; color: var(--ink-2); font: 12px var(--sans); padding: 5px 10px; cursor: pointer; }
+.seg button[aria-pressed=true] { background: var(--ink); color: var(--page); }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(12, 1fr); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; box-shadow: var(--shadow); min-width: 0; animation: rise .45s both; }
+.card:nth-child(2) { animation-delay: .05s } .card:nth-child(3) { animation-delay: .1s } .card:nth-child(4) { animation-delay: .15s }
+.card:nth-child(5) { animation-delay: .2s } .card:nth-child(6) { animation-delay: .25s } .card:nth-child(7) { animation-delay: .3s }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .card { animation: none; } .dot::after { animation: none !important; } }
+.c12 { grid-column: span 12 } .c7 { grid-column: span 7 } .c5 { grid-column: span 5 } .c6 { grid-column: span 6 }
+@media (max-width: 860px) { .c7, .c5, .c6 { grid-column: span 12 } }
+h2 { margin: 0 0 14px; font: 600 12px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); display: flex; align-items: center; gap: 8px; }
+h2 .note { margin-left: auto; font: 12px var(--mono); letter-spacing: 0; text-transform: none; color: var(--ink-3); }
+
+/* 连接状态 */
+.link { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
+.state { display: flex; align-items: center; gap: 14px; min-width: 220px; }
+.dot { position: relative; width: 14px; height: 14px; border-radius: 50%; background: var(--ink-3); flex: none; }
+.dot::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid currentColor; opacity: 0; }
+[data-phase=connected] .dot { background: var(--good); color: var(--good); }
+[data-phase=connected] .dot::after { animation: ping 2.4s ease-out infinite; }
+[data-phase=connecting] .dot, [data-phase=waiting] .dot { background: var(--warn); color: var(--warn); }
+[data-phase=connecting] .dot::after, [data-phase=waiting] .dot::after { animation: ping 1s ease-out infinite; }
+[data-phase=stopped] .dot, [data-phase=offline] .dot { background: var(--crit); }
+@keyframes ping { 0% { opacity: .7; transform: scale(.6); } 100% { opacity: 0; transform: scale(1.5); } }
+.state b { display: block; font: 600 26px/1.1 var(--sans); letter-spacing: -.02em; }
+.state span { font: 12px var(--mono); color: var(--ink-2); }
+.route { flex: 1; min-width: 260px; display: flex; align-items: center; gap: 8px; font: 12px var(--mono); color: var(--ink-2); flex-wrap: wrap; }
+.hop { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--sunk); color: var(--ink); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hop em { display: block; font-style: normal; font-size: 10px; color: var(--ink-3); letter-spacing: .06em; text-transform: uppercase; }
+.wire { flex: 1; min-width: 18px; height: 2px; background: repeating-linear-gradient(90deg, var(--ink-3) 0 6px, transparent 6px 10px); }
+[data-phase=connected] .wire { background: var(--good); }
+button.primary { border: 0; border-radius: 10px; background: var(--ink); color: var(--page); font: 600 14px var(--sans); padding: 11px 18px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: transform .12s; }
+button.primary:hover { transform: translateY(-1px); } button.primary:active { transform: none; }
+button.primary:disabled { opacity: .5; cursor: default; transform: none; }
+button.primary svg { width: 15px; height: 15px; }
+button.primary.busy svg { animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.alert { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: var(--crit-track); color: var(--crit-ink); font-size: 13px; display: flex; gap: 8px; }
+.alert.warn { background: var(--warn-track); color: var(--warn-ink); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0; margin-top: 18px; border-top: 1px solid var(--line); }
+.tile { padding: 14px 16px 0 0; }
+.tile label { display: block; font-size: 12px; color: var(--ink-2); }
+.tile b { font: 600 20px/1.3 var(--mono); font-variant-numeric: tabular-nums; }
+.tile small { font: 11px var(--mono); color: var(--ink-3); margin-left: 4px; }
+#usageTiles { grid-template-columns: repeat(2, 1fr); } #usageTiles .tile { padding-top: 0; padding-bottom: 12px; } #usageTiles small { display: block; margin: 0; }
+
+/* 额度 */
+.account { display: flex; align-items: baseline; gap: 8px; margin: 0 0 10px; font-size: 13px; color: var(--ink-2); }
+.account b { color: var(--ink); font-size: 15px; }
+.tag { font: 11px var(--mono); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; color: var(--ink-2); }
+.quota { display: grid; grid-template-columns: 120px 1fr auto; align-items: center; gap: 6px 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.quota .name { font-weight: 600; }
+.quota .left { font: 600 22px/1 var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.quota .left small { font-size: 11px; font-weight: 400; color: var(--ink-2); margin-left: 4px; }
+.meter { height: 10px; border-radius: 999px; background: var(--accent-track); overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: 999px; background: var(--accent); transition: width .6s cubic-bezier(.2,.8,.2,1); }
+.quota[data-level=warn] .meter { background: var(--warn-track); } .quota[data-level=warn] .meter i { background: var(--warn); }
+.quota[data-level=crit] .meter { background: var(--crit-track); } .quota[data-level=crit] .meter i { background: var(--crit); }
+.quota .sub { grid-column: 2 / 4; display: flex; justify-content: space-between; font: 12px var(--mono); color: var(--ink-2); }
+.quota[data-level=warn] .flag { color: var(--warn-ink); } .quota[data-level=crit] .flag { color: var(--crit-ink); }
+@media (max-width: 520px) { .quota { grid-template-columns: 1fr auto; } .quota .meter, .quota .sub { grid-column: 1 / 3; } }
+.empty { color: var(--ink-2); font-size: 13px; padding: 8px 0; }
+
+/* 用量图 */
+.chart { position: relative; margin-top: 16px; }
+.chart svg { display: block; width: 100%; height: 150px; overflow: visible; }
+.chart .bar { fill: var(--accent); } .chart .hit { fill: transparent; } .chart .hit:hover + .bar, .chart .bar.on { fill: var(--accent-ink); }
+.chart text { font: 10px var(--mono); fill: var(--ink-3); }
+.chart .axis { stroke: var(--line); stroke-width: 1; }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--page); padding: 6px 9px; border-radius: 8px; font: 12px/1.4 var(--mono); white-space: nowrap; transform: translate(-50%, -100%); opacity: 0; transition: opacity .1s; z-index: 2; }
+.tip.on { opacity: 1; }
+
+/* 表格、列表 */
+table { width: 100%; border-collapse: collapse; font: 12px var(--mono); font-variant-numeric: tabular-nums; }
+th { text-align: right; font: 600 11px var(--sans); color: var(--ink-3); padding: 0 0 8px 12px; white-space: nowrap; }
+td { text-align: right; padding: 7px 0 7px 12px; border-top: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; padding-left: 0; }
+td:nth-child(2) { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.scroll { overflow-x: auto; }
+.bad { color: var(--crit-ink); }
+.models { display: flex; flex-wrap: wrap; gap: 6px; max-height: 190px; overflow: auto; }
+.models span { font: 12px var(--mono); padding: 3px 9px; border-radius: 999px; background: var(--sunk); color: var(--ink-2); }
+.models span.use { background: var(--ink); color: var(--page); }
+.copy { display: flex; align-items: center; gap: 10px; padding: 9px 12px; margin-top: 8px; border-radius: 10px; background: var(--sunk); font: 12px var(--mono); }
+.copy code { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.copy label { font: 11px var(--sans); color: var(--ink-3); width: 84px; flex: none; }
+.copy button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 6px; font: 11px var(--sans); padding: 3px 9px; cursor: pointer; }
+.log { margin: 0; padding: 0; list-style: none; max-height: 230px; overflow: auto; font: 12px/1.7 var(--mono); }
+.log li { display: flex; gap: 12px; } .log time { color: var(--ink-3); flex: none; }
+footer { margin-top: 22px; font-size: 12px; color: var(--ink-3); text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">Magpie Link <small data-t="tagline"></small></div>
+    <div class="spacer"></div>
+    <span class="stamp" id="stamp"></span>
+    <div class="seg" role="group" aria-label="Language">
+      <button type="button" data-lang="en">EN</button><button type="button" data-lang="zh">中文</button>
+    </div>
+  </header>
+
+  <main class="grid">
+    <section class="card c12" id="link" data-phase="offline">
+      <div class="link">
+        <div class="state"><i class="dot"></i><div><b id="phase"></b><span id="since"></span></div></div>
+        <div class="route" id="route"></div>
+        <button class="primary" id="reconnect" type="button">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg>
+          <span data-t="reconnect"></span>
+        </button>
+      </div>
+      <div id="alerts"></div>
+      <div class="tiles" id="tiles"></div>
+    </section>
+
+    <section class="card c7"><h2><span data-t="quota"></span><span class="note" id="quotaNote"></span></h2><div id="quotas"></div></section>
+    <section class="card c5"><h2><span data-t="usage"></span><span class="note" data-t="last30"></span></h2><div class="tiles" id="usageTiles" style="margin-top:0;border-top:0"></div><div class="chart" id="chart"></div></section>
+    <section class="card c7"><h2 data-t="recent"></h2><div class="scroll" id="requests"></div></section>
+    <section class="card c5"><h2 data-t="connect"></h2><div id="howto"></div><h2 style="margin-top:20px"><span data-t="models"></span><span class="note" id="modelNote"></span></h2><div class="models" id="models"></div></section>
+    <section class="card c12"><h2 data-t="events"></h2><ul class="log" id="log"></ul></section>
+  </main>
+  <footer data-t="footer"></footer>
+</div>
+
+<script>
+"use strict";
+const T = {
+  en: {
+    tagline: "SSH tunnel to your Magpie gateway", reconnect: "Reconnect", reconnecting: "Reconnecting…",
+    quota: "Remaining quota", usage: "Usage", last30: "last 30 days", recent: "Recent requests", connect: "Use it",
+    models: "Models", events: "Tunnel events", footer: "This panel only listens on 127.0.0.1 and is served by the magpie-link process itself.",
+    connected: "Connected", connecting: "Connecting", waiting: "Retrying", stopped: "Stopped", offline: "Panel offline",
+    for: d => "for " + d, retryIn: d => "next attempt in " + d, offlineHint: "magpie-link is not running. Start it with: magpie-link run",
+    lastIssue: "Last interruption: ", app: "This computer", ssh: "SSH entry", gateway: "Remote Magpie",
+    latency: "Gateway latency", conns: "Open requests", traffic: "Traffic", sessions: "SSH sessions", uptime: "Process uptime",
+    drops: n => n + (n === 1 ? " drop" : " drops"), sent: "sent", left: "left", used: p => p + "% used",
+    resets: (d, at) => "resets in " + d + " · " + at, resetSoon: "resetting", low: "Running low", out: "Almost out",
+    noQuota: "This gateway does not expose a quota endpoint (/v1/magpie/quotas).", noGateway: "Gateway data unavailable.",
+    read: t => "read " + t, calls: "Requests", cost: "Cost (est.)", output: "Output tokens", cache: "Cache read", errors: n => n + " errors",
+    time: "Time", model: "Model", tokIn: "In", tokOut: "Out", cacheCol: "Cache", dur: "Duration", status: "Status", costCol: "Cost",
+    noRequests: "No requests recorded yet.", baseUrl: "Base URL", claude: "Claude Code", copy: "Copy", copied: "Copied",
+    inUse: n => n + " available", noEvents: "No events yet.", updated: t => "updated " + t, day: (l, c, n) => l + " · $" + c + " · " + n + " requests",
+  },
+  zh: {
+    tagline: "通往 Magpie 网关的 SSH 隧道", reconnect: "重连", reconnecting: "正在重连…",
+    quota: "剩余额度", usage: "用量", last30: "最近 30 天", recent: "最近请求", connect: "开始使用",
+    models: "模型", events: "隧道事件", footer: "面板只监听 127.0.0.1，由 magpie-link 进程自身提供。",
+    connected: "已连接", connecting: "连接中", waiting: "等待重试", stopped: "已停止", offline: "面板离线",
+    for: d => "已持续 " + d, retryIn: d => d + " 后重试", offlineHint: "magpie-link 没有在运行。用 magpie-link run 启动。",
+    lastIssue: "最近一次中断：", app: "本机", ssh: "SSH 入口", gateway: "远端 Magpie",
+    latency: "网关延迟", conns: "进行中的请求", traffic: "流量", sessions: "SSH 会话", uptime: "进程运行时长",
+    drops: n => "中断 " + n + " 次", sent: "上行", left: "剩余", used: p => "已用 " + p + "%",
+    resets: (d, at) => d + " 后重置 · " + at, resetSoon: "即将重置", low: "额度偏低", out: "即将用尽",
+    noQuota: "这个网关没有提供额度接口（/v1/magpie/quotas）。", noGateway: "暂时读不到网关数据。",
+    read: t => t + " 读取", calls: "请求数", cost: "费用（估算）", output: "输出 token", cache: "缓存读取", errors: n => n + " 次出错",
+    time: "时间", model: "模型", tokIn: "输入", tokOut: "输出", cacheCol: "缓存", dur: "耗时", status: "状态", costCol: "费用",
+    noRequests: "还没有请求记录。", baseUrl: "接口地址", claude: "Claude Code", copy: "复制", copied: "已复制",
+    inUse: n => "共 " + n + " 个", noEvents: "暂无事件。", updated: t => t + " 更新", day: (l, c, n) => l + " · $" + c + " · " + n + " 次请求",
+  },
+};
+let lang = localStorage.getItem("magpie-link-lang") || "en", chosen = !!localStorage.getItem("magpie-link-lang");
+let state = null, gateway = null, offline = false, busy = false;
+const t = (k, ...a) => { const v = T[lang][k] ?? T.en[k] ?? k; return typeof v === "function" ? v(...a) : v; };
+const $ = id => document.getElementById(id);
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) k === "class" ? e.className = v : k.startsWith("on") ? e.addEventListener(k.slice(2), v) : e.setAttribute(k, v);
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k);
+  return e;
+}
+const fill = (el, ...kids) => { el.replaceChildren(...kids.flat().filter(k => k != null && k !== false)); return el; };
+const num = (n, d = 1) => { n = +n || 0; const a = Math.abs(n);
+  return a >= 1e9 ? (n / 1e9).toFixed(d) + "B" : a >= 1e6 ? (n / 1e6).toFixed(d) + "M" : a >= 1e4 ? (n / 1e3).toFixed(d) + "K" : n.toLocaleString("en-US"); };
+const bytes = n => n >= 1 << 30 ? (n / (1 << 30)).toFixed(2) + " GB" : n >= 1 << 20 ? (n / (1 << 20)).toFixed(1) + " MB" : n >= 1024 ? (n / 1024).toFixed(0) + " KB" : n + " B";
+const money = n => "$" + (+n >= 100 ? (+n).toFixed(0) : (+n).toFixed(2));
+function span(ms) {
+  let s = Math.max(0, Math.round(ms / 1000));
+  const d = Math.floor(s / 86400), hh = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); s %= 60;
+  const u = lang === "zh" ? ["天", "小时", "分", "秒"] : ["d", "h", "m", "s"], j = lang === "zh" ? "" : " ";
+  return d ? d + u[0] + j + hh + u[1] : hh ? hh + u[1] + j + m + u[2] : m ? m + u[2] + j + s + u[3] : s + u[3];
+}
+const clock = (d, sec) => new Date(d).toLocaleTimeString(lang === "zh" ? "zh-CN" : "en-GB", { hour: "2-digit", minute: "2-digit", second: sec ? "2-digit" : undefined, hour12: false });
+const dayClock = d => { d = new Date(d); const same = d.toDateString() === new Date().toDateString();
+  return (same ? "" : d.toLocaleDateString(lang === "zh" ? "zh-CN" : "en-GB", { month: "short", day: "numeric" }) + " ") + clock(d); };
+
+function tile(label, value, small) { return h("div", { class: "tile" }, h("label", null, label), h("b", null, value), small && h("small", null, small)); }
+
+function renderLink() {
+  const tun = state && state.tunnel, phase = offline || !tun ? "offline" : tun.phase || "connecting";
+  $("link").dataset.phase = phase;
+  $("phase").textContent = t(phase);
+  const now = Date.now();
+  $("since").textContent = phase === "offline" ? "" : phase === "waiting" && tun.retry_at ? t("retryIn", span(new Date(tun.retry_at) - now)) : t("for", span(now - new Date(tun.since)));
+  const btn = $("reconnect");
+  btn.disabled = phase === "offline" || busy; btn.classList.toggle("busy", busy);
+  btn.querySelector("span").textContent = busy ? t("reconnecting") : t("reconnect");
+  const alerts = [];
+  if (phase === "offline") alerts.push(h("div", { class: "alert" }, t("offlineHint")));
+  else if (tun.last_error) alerts.push(h("div", { class: "alert" + (phase === "connected" ? " warn" : "") }, (phase === "connected" ? t("lastIssue") : "") + tun.last_error));
+  for (const w of (gateway && gateway.warnings) || []) alerts.push(h("div", { class: "alert warn" }, w));
+  if (phase === "connected" && gateway && !gateway.ok && gateway.error) alerts.push(h("div", { class: "alert" }, gateway.error));
+  fill($("alerts"), alerts);
+  if (!state) return;
+  const p = state.profile, hop = (k, v) => h("div", { class: "hop", title: v }, h("em", null, t(k)), v);
+  fill($("route"), hop("app", "127.0.0.1:" + p.local_port), h("i", { class: "wire" }), hop("ssh", p.ssh_address), h("i", { class: "wire" }),
+    hop("gateway", "127.0.0.1:" + p.remote_port + (gateway && gateway.version ? " · v" + gateway.version : "")));
+  fill($("tiles"),
+    tile(t("latency"), gateway && gateway.ok ? gateway.latency_ms + "" : "—", gateway && gateway.ok ? "ms" : ""),
+    tile(t("conns"), tun.active_conns + ""),
+    tile(t("traffic"), "↓ " + bytes(tun.bytes_down), "↑ " + bytes(tun.bytes_up)),
+    tile(t("sessions"), tun.connects + "", t("drops", tun.drops)),
+    tile(t("uptime"), span(now - new Date(state.started_at))));
+}
+
+function renderQuota() {
+  const box = $("quotas"); $("quotaNote").textContent = "";
+  if (!gateway || !gateway.ok) return fill(box, h("div", { class: "empty" }, t("noGateway")));
+  if (!gateway.quotas || !gateway.quotas.length) return fill(box, h("div", { class: "empty" }, t("noQuota")));
+  const read = gateway.quotas.map(q => q.readAt).filter(Boolean).sort().pop();
+  if (read) $("quotaNote").textContent = t("read", clock(read, true));
+  fill(box, gateway.quotas.map(q => h("div", null,
+    h("div", { class: "account" }, h("b", null, q.name || q.provider), q.plan && h("span", { class: "tag" }, q.plan), q.user),
+    (q.windows || []).map(w => {
+      const left = Math.max(0, Math.min(100, w.remaining)), level = left < 10 ? "crit" : left < 30 ? "warn" : "ok";
+      const ms = w.resetsAt ? new Date(w.resetsAt) - Date.now() : null;
+      return h("div", { class: "quota", "data-level": level },
+        h("div", { class: "name" }, w.name),
+        h("div", { class: "meter", role: "meter", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(left), "aria-label": w.name }, h("i", { style: "width:" + left + "%" })),
+        h("div", { class: "left" }, Math.round(left) + "%", h("small", null, t("left"))),
+        h("div", { class: "sub" },
+          h("span", { class: "flag" }, level === "crit" ? "▲ " + t("out") : level === "warn" ? "▲ " + t("low") : t("used", Math.round(w.used))),
+          h("span", null, ms == null ? "" : ms <= 0 ? t("resetSoon") : t("resets", span(ms), dayClock(w.resetsAt)))));
+    }))));
+}
+
+function renderUsage() {
+  const u = gateway && gateway.ok && gateway.usage;
+  if (!u) { fill($("usageTiles"), h("div", { class: "empty" }, t("noGateway"))); return fill($("chart")); }
+  fill($("usageTiles"), tile(t("calls"), num(u.calls), u.errors ? t("errors", u.errors) : ""), tile(t("cost"), money(u.cost)), tile(t("output"), num(u.output)), tile(t("cache"), num(u.cache_read)));
+  const s = u.series || [], W = 420, H = 150, top = 14, base = H - 18, max = Math.max(1e-9, ...s.map(b => b.cost)), step = W / Math.max(1, s.length), bw = Math.min(24, Math.max(2, step - 2));
+  const ns = "http://www.w3.org/2000/svg", el = (n, a) => { const e = document.createElementNS(ns, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", role: "img", "aria-label": t("usage") + " · " + t("cost") });
+  const tip = h("div", { class: "tip" });
+  svg.append(el("line", { class: "axis", x1: 0, x2: W, y1: base + .5, y2: base + .5 }), el("line", { class: "axis", x1: 0, x2: W, y1: top + .5, y2: top + .5, "stroke-dasharray": "2 4" }));
+  s.forEach((b, i) => {
+    const x = i * step + (step - bw) / 2, hgt = b.cost > 0 ? Math.max(2, b.cost / max * (base - top)) : 0, r = Math.min(4, bw / 2, hgt);
+    const hit = el("rect", { class: "hit", x: i * step, y: 0, width: step, height: H });
+    const bar = el("path", { class: "bar", d: `M${x} ${base}V${base - hgt + r}q0-${r} ${r}-${r}h${bw - 2 * r}q${r} 0 ${r} ${r}V${base}z` });
+    hit.addEventListener("pointermove", () => { tip.textContent = t("day", b.label, b.cost.toFixed(2), b.calls); tip.style.left = (i + .5) / s.length * 100 + "%"; tip.style.top = (base - hgt) / H * 150 - 6 + "px"; tip.classList.add("on"); bar.classList.add("on"); });
+    hit.addEventListener("pointerleave", () => { tip.classList.remove("on"); bar.classList.remove("on"); });
+    svg.append(hit, bar);
+  });
+  const lab = (x, anchor, text) => { const e = el("text", { x, y: H - 4, "text-anchor": anchor }); e.textContent = text; return e; };
+  if (s.length) svg.append(lab(0, "start", s[0].label), lab(W, "end", s[s.length - 1].label));
+  const peak = el("text", { x: 0, y: top - 4 }); peak.textContent = money(max) + (lang === "zh" ? " / 天" : " / day"); svg.append(peak);
+  fill($("chart"), svg, tip);
+}
+
+function renderLists() {
+  const ok = gateway && gateway.ok, rows = (ok && gateway.requests) || [];
+  fill($("requests"), !rows.length ? h("div", { class: "empty" }, t(ok ? "noRequests" : "noGateway")) : h("table", null,
+    h("thead", null, h("tr", null, ["time", "model", "tokIn", "tokOut", "cacheCol", "dur", "costCol", "status"].map(k => h("th", null, t(k))))),
+    h("tbody", null, rows.map(r => h("tr", null, h("td", null, clock(r.t, true)), h("td", { title: r.model }, r.model), h("td", null, num(r.in)), h("td", null, num(r.out)),
+      h("td", null, num(r.cache_read)), h("td", null, (r.ms / 1000).toFixed(1) + "s"), h("td", null, "$" + (+r.cost).toFixed(3)), h("td", r.status >= 400 ? { class: "bad" } : null, r.status || "—"))))));
+  const p = state && state.profile, models = (ok && gateway.models) || [];
+  $("modelNote").textContent = models.length ? t("inUse", models.length) : "";
+  fill($("models"), models.length ? models.map(m => h("span", { class: p && (m.id === p.model || m.id === p.small_model) ? "use" : "", title: m.display_name || "" }, m.id)) : h("div", { class: "empty" }, t("noGateway")));
+  if (p) {
+    const row = (label, text) => h("div", { class: "copy" }, h("label", null, label), h("code", { title: text }, text), h("button", { type: "button", onclick: e => {
+      navigator.clipboard.writeText(text).then(() => { e.target.textContent = t("copied"); setTimeout(() => e.target.textContent = t("copy"), 1200); }); } }, t("copy")));
+    fill($("howto"), row(t("baseUrl"), p.base_url), row(t("claude"), "magpie-link claude"), row("curl", "curl " + p.base_url + "/v1/models"));
+  }
+  const ev = (state && state.tunnel.events) || [], log = $("log"), stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
+  fill(log, ev.length ? ev.map(e => h("li", null, h("time", null, dayClock(e.at) + ":" + String(new Date(e.at).getSeconds()).padStart(2, "0")), h("span", null, e.text))) : h("li", { class: "empty" }, t("noEvents")));
+  if (stick) log.scrollTop = log.scrollHeight;
+}
+
+function render(all) {
+  document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+  document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
+  document.querySelectorAll("[data-lang]").forEach(b => b.setAttribute("aria-pressed", b.dataset.lang === lang));
+  renderLink(); renderLists();
+  if (all) { renderQuota(); renderUsage(); } else if (gateway && gateway.ok && gateway.quotas) renderQuota();
+  if (state) $("stamp").textContent = "v" + state.version + " · " + t("updated", clock(state.now, true));
+}
+
+let lastPhase = "";
+async function pollState() {
+  try {
+    const r = await fetch("api/state"); if (!r.ok) throw 0;
+    state = await r.json(); offline = false;
+    if (!chosen && T[state.language]) { lang = state.language; chosen = true; } // 没选过语言时跟随程序的语言设置
+    const phase = state.tunnel.phase;
+    if (phase === "connected" && lastPhase !== "connected") { busy = false; pollGateway(); }
+    lastPhase = phase;
+  } catch { offline = true; lastPhase = ""; gateway = null; busy = false; render(true); return; }
+  render(false);
+}
+async function pollGateway() {
+  try { const r = await fetch("api/gateway"); if (!r.ok) throw 0; gateway = await r.json(); } catch { gateway = null; }
+  render(true);
+}
+$("reconnect").addEventListener("click", async () => {
+  busy = true; lastPhase = ""; render(false);
+  try { await fetch("api/reconnect", { method: "POST", headers: { "X-Magpie-Link": "1" } }); } catch {}
+  setTimeout(() => { busy = false; render(false); }, 8000);
+  pollState();
+});
+document.querySelectorAll("[data-lang]").forEach(b => b.addEventListener("click", () => { lang = b.dataset.lang; chosen = true; localStorage.setItem("magpie-link-lang", lang); render(true); }));
+render(true); pollState();
+setInterval(() => { if (!document.hidden) pollState(); }, 2000);
+setInterval(() => { if (!document.hidden) pollGateway(); }, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { pollState(); pollGateway(); } });
+</script>
+</body>
+</html>

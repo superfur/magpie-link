@@ -1,0 +1,36 @@
+name: Bug report · 问题反馈
+description: Something does not work as documented · 行为与文档不符
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Remove real SSH addresses, account names, passwords and tokens before posting.
+        提交前请去掉真实的 SSH 地址、账号、密码和 token。
+  - type: input
+    id: version
+    attributes:
+      label: Version · 版本
+      description: Output of `magpie-link version`
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system · 操作系统
+      options: [macOS, Linux, Windows]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened · 发生了什么
+      description: What you did, what you expected, what you saw · 做了什么、期望什么、实际看到什么
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Tunnel events or log · 隧道事件或日志
+      description: From the panel's "Tunnel events" or the log file · 来自面板的"隧道事件"或日志文件
+      render: text

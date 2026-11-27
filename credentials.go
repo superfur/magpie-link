@@ -9,6 +9,15 @@ import (
 	"os"
 )
 
+// storedSecret 只读系统密码库，不提示输入，供后台和面板使用。
+func (p Profile) storedSecret(kind string) (string, error) {
+	v, e := keyring.Get("magpie-link", p.credentialID(kind))
+	if e == nil && v == "" {
+		e = errors.New(tr("the stored credential is empty", "凭据为空"))
+	}
+	return v, e
+}
+
 func (p Profile) secret(kind string, update bool, requireStore bool) (string, error) {
 	id := p.credentialID(kind)
 	if !update {
@@ -17,23 +26,23 @@ func (p Profile) secret(kind string, update bool, requireStore bool) (string, er
 		}
 	}
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
-		return "", fmt.Errorf("请先在终端运行 magpie-link %s 保存凭据", kind)
+		return "", fmt.Errorf(tr("run magpie-link %s in a terminal first to store the credential", "请先在终端运行 magpie-link %s 保存凭据"), kind)
 	}
-	fmt.Fprintf(os.Stderr, "输入 %s（输入时隐藏，保存到本机系统密码库）：", kind)
+	fmt.Fprintf(os.Stderr, tr("Enter %s (hidden while typing, stored in the system keychain): ", "输入 %s（输入时隐藏，保存到本机系统密码库）："), kind)
 	b, e := term.ReadPassword(int(os.Stdin.Fd()))
 	fmt.Fprintln(os.Stderr)
 	if e != nil {
 		return "", e
 	}
 	if len(b) == 0 {
-		return "", errors.New("密码为空")
+		return "", errors.New(tr("the value is empty", "密码为空"))
 	}
 	value := string(b)
 	if e = keyring.Set("magpie-link", id, value); e != nil {
 		if requireStore {
-			return "", fmt.Errorf("保存密码失败：%w", e)
+			return "", fmt.Errorf(tr("cannot store the credential: %w", "保存密码失败：%w"), e)
 		}
-		log.Print("系统密码库不可用，本次运行期间仍可自动重连")
+		log.Print(tr("The system keychain is unavailable; automatic reconnects still work until this process exits", "系统密码库不可用，本次运行期间仍可自动重连"))
 	}
 	return value, nil
 }

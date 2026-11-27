@@ -21,6 +21,8 @@ case "$(uname -s)" in
   plutil -insert ProgramArguments -xml '<array/>' "$tmp"
   plutil -insert ProgramArguments.0 -string "$dest" "$tmp"
   plutil -insert RunAtLoad -bool true "$tmp"
+  plutil -insert KeepAlive -xml '<dict><key>SuccessfulExit</key><false/></dict>' "$tmp"
+  plutil -insert ThrottleInterval -integer 10 "$tmp"
   plutil -insert StandardErrorPath -string "$HOME/Library/Logs/magpie-link.log" "$tmp"
   mv -f "$tmp" "$plist"
   launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || :
@@ -34,6 +36,8 @@ case "$(uname -s)" in
 Description=Magpie SSH forwarding
 [Service]
 ExecStart="%h/.local/bin/magpie-link"
+Restart=on-failure
+RestartSec=5
 [Install]
 WantedBy=default.target
 UNIT
@@ -42,4 +46,5 @@ UNIT
   systemctl --user restart magpie-link.service
   ;;
 esac
-echo '已提交后台启动。用 ~/.local/bin/magpie-link status 确认网关就绪。'
+echo 'Installed and started. Open the panel with: ~/.local/bin/magpie-link ui'
+echo '已安装并启动。打开图形面板：~/.local/bin/magpie-link ui'
