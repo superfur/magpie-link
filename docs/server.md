@@ -2,7 +2,7 @@
 
 **English** · [简体中文](zh-CN/server.md)
 
-The path is "your app → loopback port on your computer → SSH entry → Magpie on the target Linux host". The client opens the SSH connection, so the server only needs its existing SSH entry to be reachable. Magpie listens on `127.0.0.1` of the target host only. No domain name, no HTTPS endpoint and no connection back to the client are needed.
+The path is "your app → loopback port on your computer → SSH entry → the gateway on the target Linux host". The gateway can be any service that answers the Anthropic or the OpenAI API, including `/v1/models`, on the loopback address; this page uses Magpie as the example, which additionally gives the panel its quota and usage views. The client opens the SSH connection, so the server only needs its existing SSH entry to be reachable. Magpie listens on `127.0.0.1` of the target host only. No domain name, no HTTPS endpoint and no connection back to the client are needed.
 
 ![How Magpie Link works](images/workflow.png)
 
@@ -32,7 +32,7 @@ To keep a user service running without an interactive login, an administrator ca
 
 ## 2. SSH entry requirements
 
-A directly reachable OpenSSH server works, and so does an SSH gateway that routes by user name. The client uses SSH password authentication, an ED25519 host key and `direct-tcpip` local forwarding. Entries that only offer an interactive host menu, key-only authentication or mandatory MFA need a compatible managed connection from the platform.
+A directly reachable OpenSSH server works, and so does an SSH gateway that routes by user name. The client logs in with a password, a private key or `ssh-agent`, and uses `direct-tcpip` local forwarding. A fingerprint pinned in the client configuration must belong to an ED25519 host key; without one the client checks the host against `known_hosts` and accepts the key types recorded there. Jump hosts (`ProxyJump`) are supported. Entries that only offer an interactive host menu or mandatory MFA need a compatible managed connection from the platform.
 
 With a jump gateway, use the full routing user name it supports and confirm that its forwarding requests end up on the target host. The fingerprint in the client configuration belongs to the entry that the network connection reaches first. For a direct connection, an administrator can read it on a trusted console:
 
@@ -64,8 +64,8 @@ Check that `AuthenticationMethods` and `DisableForwarding` in the effective rule
 |---|---|
 | SSH connection refused or handshake timeout | Network from the client to the SSH entry, port, firewall and the platform's access policy |
 | Host fingerprint mismatch | The gateway's identity and its key rotation record |
-| Password rejected | User name at the SSH entry, routing, authentication method and the password stored on the client |
+| Login rejected | User name at the SSH entry, routing, the authentication methods it allows, and the password, key or agent the client uses |
 | SSH connected, `status` fails | Forwarding permission at the gateway, the host the target service runs on, the model endpoint's port and the token |
-| Drops with "no request was answered by the remote Magpie" | Magpie is not running or not listening on the forwarded port of the host the SSH entry forwards to; run the checks from section 1 on that host |
+| Drops with "no request was answered by the remote gateway" | The gateway is not running or not listening on the forwarded port of the host the SSH entry forwards to; run the checks from section 1 on that host |
 | Sessions closed by the server at regular intervals | Idle or session limits at the SSH entry; the panel's event log shows the reason and timing |
 | Stops working after you log out of the server | State of the Magpie user service, linger and how long the provider sign-in stays valid |

@@ -10,8 +10,10 @@ import (
 )
 
 // storedSecret 只读系统密码库，不提示输入，供后台和面板使用。
-func (p Profile) storedSecret(kind string) (string, error) {
-	v, e := keyring.Get("magpie-link", p.credentialID(kind))
+func (p Profile) storedSecret(kind string) (string, error) { return storedFor(p.credentialID(kind)) }
+
+func storedFor(id string) (string, error) {
+	v, e := keyring.Get("magpie-link", id)
 	if e == nil && v == "" {
 		e = errors.New(tr("the stored credential is empty", "凭据为空"))
 	}
@@ -19,14 +21,18 @@ func (p Profile) storedSecret(kind string) (string, error) {
 }
 
 func (p Profile) secret(kind string, update bool, requireStore bool) (string, error) {
-	id := p.credentialID(kind)
+	return secretFor(p.credentialID(kind), kind, update, requireStore)
+}
+
+// secretFor 读取一项凭据；没有保存过（或要求更新）时在终端询问并存入系统密码库。
+func secretFor(id, kind string, update bool, requireStore bool) (string, error) {
 	if !update {
 		if p, e := keyring.Get("magpie-link", id); e == nil && p != "" {
 			return p, nil
 		}
 	}
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
-		return "", fmt.Errorf(tr("run magpie-link %s in a terminal first to store the credential", "请先在终端运行 magpie-link %s 保存凭据"), kind)
+		return "", fmt.Errorf(tr("run magpie-link setup in a terminal first to store the %s", "请先在终端运行 magpie-link setup 保存 %s"), kind)
 	}
 	fmt.Fprintf(os.Stderr, tr("Enter %s (hidden while typing, stored in the system keychain): ", "输入 %s（输入时隐藏，保存到本机系统密码库）："), kind)
 	b, e := term.ReadPassword(int(os.Stdin.Fd()))

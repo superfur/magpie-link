@@ -169,12 +169,12 @@ footer { margin-top: 22px; font-size: 12px; color: var(--ink-3); text-align: cen
 "use strict";
 const T = {
   en: {
-    tagline: "SSH tunnel to your Magpie gateway", reconnect: "Reconnect", reconnecting: "Reconnecting…",
+    tagline: "SSH tunnel to your LLM gateway", reconnect: "Reconnect", reconnecting: "Reconnecting…",
     quota: "Remaining quota", usage: "Usage", last30: "last 30 days", recent: "Recent requests", connect: "Use it",
     models: "Models", events: "Tunnel events", footer: "This panel only listens on 127.0.0.1 and is served by the magpie-link process itself.",
     connected: "Connected", connecting: "Connecting", waiting: "Retrying", stopped: "Stopped", offline: "Panel offline",
     for: d => "for " + d, retryIn: d => "next attempt in " + d, offlineHint: "magpie-link is not running. Start it with: magpie-link run",
-    lastIssue: "Last interruption: ", app: "This computer", ssh: "SSH entry", gateway: "Remote Magpie",
+    lastIssue: "Last interruption: ", app: "This computer", ssh: "SSH host", jump: "Jump host", gateway: "Remote gateway", forward: "Forward", noUsage: "This gateway does not report usage (/v1/magpie/usage).",
     latency: "Gateway latency", conns: "Open requests", traffic: "Traffic", sessions: "SSH sessions", uptime: "Process uptime",
     drops: n => n + (n === 1 ? " drop" : " drops"), sent: "sent", left: "left", used: p => p + "% used",
     resets: (d, at) => "resets in " + d + " · " + at, resetSoon: "resetting", low: "Running low", out: "Almost out",
@@ -185,12 +185,12 @@ const T = {
     inUse: n => n + " available", noEvents: "No events yet.", updated: t => "updated " + t, day: (l, c, n) => l + " · $" + c + " · " + n + " requests",
   },
   zh: {
-    tagline: "通往 Magpie 网关的 SSH 隧道", reconnect: "重连", reconnecting: "正在重连…",
+    tagline: "通往远端大模型网关的 SSH 隧道", reconnect: "重连", reconnecting: "正在重连…",
     quota: "剩余额度", usage: "用量", last30: "最近 30 天", recent: "最近请求", connect: "开始使用",
     models: "模型", events: "隧道事件", footer: "面板只监听 127.0.0.1，由 magpie-link 进程自身提供。",
     connected: "已连接", connecting: "连接中", waiting: "等待重试", stopped: "已停止", offline: "面板离线",
     for: d => "已持续 " + d, retryIn: d => d + " 后重试", offlineHint: "magpie-link 没有在运行。用 magpie-link run 启动。",
-    lastIssue: "最近一次中断：", app: "本机", ssh: "SSH 入口", gateway: "远端 Magpie",
+    lastIssue: "最近一次中断：", app: "本机", ssh: "SSH 主机", jump: "跳板机", gateway: "远端网关", forward: "转发", noUsage: "这个网关没有提供用量接口（/v1/magpie/usage）。",
     latency: "网关延迟", conns: "进行中的请求", traffic: "流量", sessions: "SSH 会话", uptime: "进程运行时长",
     drops: n => "中断 " + n + " 次", sent: "上行", left: "剩余", used: p => "已用 " + p + "%",
     resets: (d, at) => d + " 后重置 · " + at, resetSoon: "即将重置", low: "额度偏低", out: "即将用尽",
@@ -249,7 +249,8 @@ function renderLink() {
   if (!state) return;
   const p = state.profile, hop = (k, v) => h("div", { class: "hop", title: v }, h("em", null, t(k)), v);
   const remote = "127.0.0.1:" + p.remote_port + (gateway && gateway.version ? " · v" + gateway.version : "");
-  paint($("route"), [p.local_port, p.ssh_address, remote], () => [hop("app", "127.0.0.1:" + p.local_port), h("i", { class: "wire" }), hop("ssh", p.ssh_address), h("i", { class: "wire" }), hop("gateway", remote)]);
+  const hops = p.hops && p.hops.length ? p.hops : [p.ssh_address];
+  paint($("route"), [p.local_port, hops, remote], () => [hop("app", "127.0.0.1:" + p.local_port), ...hops.flatMap((a, i) => [h("i", { class: "wire" }), hop(i < hops.length - 1 ? "jump" : "ssh", a)]), h("i", { class: "wire" }), hop("gateway", remote)]);
   fill($("tiles"),
     tile(t("latency"), gateway && gateway.ok ? gateway.latency_ms + "" : "—", gateway && gateway.ok ? "ms" : ""),
     tile(t("conns"), tun.active_conns + ""),
@@ -281,7 +282,7 @@ function renderQuota() {
 
 function renderUsage() {
   const u = gateway && gateway.ok && gateway.usage;
-  if (!u) { fill($("usageTiles"), h("div", { class: "empty" }, t("noGateway"))); return fill($("chart")); }
+  if (!u) { fill($("usageTiles"), h("div", { class: "empty" }, t(gateway && gateway.ok ? "noUsage" : "noGateway"))); return fill($("chart")); }
   fill($("usageTiles"), tile(t("calls"), num(u.calls), u.errors ? t("errors", u.errors) : ""), tile(t("cost"), money(u.cost)), tile(t("output"), num(u.output)), tile(t("cache"), num(u.cache_read)));
   const s = u.series || [], W = 420, H = 150, top = 14, base = H - 18, max = Math.max(1e-9, ...s.map(b => b.cost)), step = W / Math.max(1, s.length), bw = Math.min(24, Math.max(2, step - 2));
   const ns = "http://www.w3.org/2000/svg", el = (n, a) => { const e = document.createElementNS(ns, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
@@ -315,7 +316,8 @@ function renderLists() {
   if (p) {
     const row = (label, text) => h("div", { class: "copy" }, h("label", null, label), h("code", { title: text }, text), h("button", { type: "button", onclick: e => {
       navigator.clipboard.writeText(text).then(() => { e.target.textContent = t("copied"); setTimeout(() => e.target.textContent = t("copy"), 1200); }); } }, t("copy")));
-    paint($("howto"), p.base_url, () => [row(t("baseUrl"), p.base_url), row(t("claude"), "magpie-link claude"), row("curl", "curl " + p.base_url + "/v1/models")]);
+    paint($("howto"), [p.base_url, p.forwards], () => [row(t("baseUrl"), p.base_url), row(t("claude"), "magpie-link claude"), row("curl", "curl " + p.base_url + "/v1/models"),
+      ...(p.forwards || []).map(f => row(t("forward"), "127.0.0.1:" + f.local_port + " → " + f.remote))]);
   }
   const ev = (state && state.tunnel.events) || [], log = $("log"), stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
   const last = ev[ev.length - 1];

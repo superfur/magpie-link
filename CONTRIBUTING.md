@@ -11,8 +11,8 @@ go vet ./...
 go test -race ./...
 ```
 
-- Keep the tool a single dependency-light binary: the panel is one embedded HTML file without a build step or external requests.
-  保持单文件、少依赖：面板是一个内嵌的 HTML 文件，没有构建步骤，也不请求外部资源。
+- Keep the tool a single dependency-light binary: the panel is one embedded HTML file without a build step or external requests. Only the macOS tray icon uses cgo; everything must still build and pass with `CGO_ENABLED=0`.
+  保持单文件、少依赖：面板是一个内嵌的 HTML 文件，没有构建步骤，也不请求外部资源。只有 macOS 托盘图标用到 cgo，`CGO_ENABLED=0` 下也必须能编译并通过测试。
 - Every user-facing string needs both languages: `tr("English", "中文")` in Go, the `T.en` / `T.zh` tables in `ui/index.html`.
   所有面向用户的文案都要有两种语言：Go 里用 `tr("English", "中文")`，面板里是 `ui/index.html` 的 `T.en` / `T.zh`。
 - A new command or configuration field also needs the help text, `config.example.json`, a test, and both language versions of the guide.

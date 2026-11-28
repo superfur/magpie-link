@@ -8,14 +8,15 @@
 4. Make sure the commit to release is visible on the remote, then tag it:
 
    ```sh
-   git tag v0.2.1
-   git push origin v0.2.1
+   git tag v1.0.0
+   git push origin v1.0.0
    ```
 
 5. The `release` job verifies the six packages, creates a GitHub Release with the same name and attaches the ZIPs and `SHA256SUMS`. Users pick their system and CPU on the Releases page. The permission comes from the workflow's `contents: write`; if your organisation disables write access, a repository administrator has to change that.
-6. After downloading, compare the matching line of `SHA256SUMS` with a locally computed value: `shasum -a 256` on macOS, `sha256sum` on Linux, `Get-FileHash -Algorithm SHA256` in Windows PowerShell.
+6. Update the Homebrew formula on `main`: set `url` in `Formula/magpie-link.rb` to the new tag and `sha256` to the checksum of that source archive (`curl -sL <url> | shasum -a 256`), then commit and push. The repository doubles as the tap, so `brew upgrade` picks it up.
+7. After downloading, compare the matching line of `SHA256SUMS` with a locally computed value: `shasum -a 256` on macOS, `sha256sum` on Linux, `Get-FileHash -Algorithm SHA256` in Windows PowerShell.
 
-Each package contains the program, the install scripts, the documentation in both languages, the example configuration and the third-party notices, taken from an explicit list in `scripts/package.py`. The project itself is released under the MIT License (`LICENSE`).
+The `package` job runs on macOS because the macOS binaries are built with cgo for the tray icon; the Linux and Windows binaries are cross-compiled there as pure Go. Each package contains the program, the install scripts, the documentation in both languages, the example configuration and the third-party notices, taken from an explicit list in `scripts/package.py`. The project itself is released under the MIT License (`LICENSE`).
 
 ## Refreshing the pictures
 

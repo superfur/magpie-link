@@ -1,5 +1,39 @@
 # Changelog · 更新日志
 
+## 1.0.0 — 2026-11-28
+
+Existing configurations keep working unchanged. · 现有配置无需修改即可继续使用。
+
+### Added · 新增
+
+- Log in with a private key (`"ssh_auth": "key"`, optional `ssh_identity_file`; an encrypted key's passphrase goes to the system keychain) or with `ssh-agent` (`"ssh_auth": "agent"`), next to the password login.
+  除密码外，支持私钥登录（`"ssh_auth": "key"`，可选 `ssh_identity_file`；加密私钥的口令存入系统密码库）和 `ssh-agent` 登录（`"ssh_auth": "agent"`）。
+- `ssh_address` may be a `Host` alias from `~/.ssh/config`; `HostName`, `Port`, `User`, `IdentityFile`, `IdentityAgent` and `ProxyJump` are read from there.
+  `ssh_address` 可以写 `~/.ssh/config` 里的 `Host` 别名，并从那里读取 `HostName`、`Port`、`User`、`IdentityFile`、`IdentityAgent` 和 `ProxyJump`。
+- `ssh_host_fingerprint` is optional: without it the host key is checked against `known_hosts`. An unknown host stops the tunnel instead of being trusted.
+  `ssh_host_fingerprint` 改为可选：省略时按 `known_hosts` 校验主机密钥。未知主机会让隧道停下，而不是直接信任。
+- Jump hosts: `ProxyJump` chains from `~/.ssh/config`, or `ssh_jump` in the configuration. The panel shows every hop.
+  跳板机：沿用 `~/.ssh/config` 的 `ProxyJump`（含多级），或在配置里写 `ssh_jump`。面板显示每一跳。
+- `forwards` adds extra port forwards next to the gateway; `-p NAME` selects another configuration file for a second tunnel.
+  `forwards` 在网关之外增加额外的端口转发；`-p 名字` 选用另一份配置文件来开第二条隧道。
+- `magpie-link tray`: a tray icon with the tunnel state, "Open panel" and "Reconnect". The install scripts start it at login.
+  `magpie-link tray`：显示隧道状态的托盘图标，带"打开面板"和"重连"。安装脚本会让它随登录启动。
+- System notifications when the tunnel stays down for more than 20 seconds, comes back, or stops; `"notifications": false` turns them off.
+  隧道中断超过 20 秒、恢复或停止时发系统通知；`"notifications": false` 可关闭。
+- `magpie-link env` prints the environment variables for Anthropic- and OpenAI-compatible tools.
+  `magpie-link env` 打印供 Anthropic / OpenAI 兼容工具使用的环境变量。
+- Homebrew formula in this repository: `brew tap superfur/magpie-link https://github.com/superfur/magpie-link && brew install magpie-link`.
+  本仓库内提供 Homebrew 配方：`brew tap superfur/magpie-link https://github.com/superfur/magpie-link && brew install magpie-link`。
+
+### Changed · 变化
+
+- The tool is described and worded for any Anthropic- or OpenAI-compatible gateway; quota and usage remain an extra for Magpie. The gateway token is sent as both `Authorization: Bearer` and `x-api-key`.
+  文案和文档改为面向任何 Anthropic / OpenAI 兼容网关，额度和用量仍是 Magpie 的附加视图。网关 token 同时以 `Authorization: Bearer` 和 `x-api-key` 发送。
+- Password login also answers a single keyboard-interactive prompt.
+  密码登录也能应答只问一个问题的 keyboard-interactive。
+- macOS release binaries are built with cgo (needed for the tray icon) and require macOS 13 or later.
+  macOS 发布包改用 cgo 构建（托盘图标需要），要求 macOS 13 及以上。
+
 ## 0.2.2 — 2026-11-28
 
 ### Fixed · 修复

@@ -1,6 +1,7 @@
 """Build release archives from an explicit list of public files."""
 import hashlib
 import os
+import platform
 from pathlib import Path
 import subprocess
 import tempfile
@@ -24,7 +25,9 @@ def main():
         for arch in ("amd64", "arm64"):
             windows = system == "windows"
             name = "magpie-link.exe" if windows else "magpie-link"
-            env = dict(os.environ, CGO_ENABLED="0", GOOS=system, GOARCH=arch)
+            # The macOS tray icon needs cgo, which is only available when packaging on a Mac.
+            cgo = "1" if system == "darwin" and platform.system() == "Darwin" else "0"
+            env = dict(os.environ, CGO_ENABLED=cgo, GOOS=system, GOARCH=arch, MACOSX_DEPLOYMENT_TARGET="13.0")
             with tempfile.TemporaryDirectory(dir=DIST) as tmp:
                 binary = Path(tmp) / name
                 subprocess.run(

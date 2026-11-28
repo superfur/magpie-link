@@ -14,11 +14,6 @@ import (
 	"time"
 )
 
-var (
-	wrongHost  error = &message{"the SSH host fingerprint does not match, verify it with the server operator", "SSH 网关指纹不匹配，请向服务器提供方核实"}
-	wrongLogin error = &message{"the server rejected the login, run magpie-link password to update the password", "服务器拒绝登录，请运行 magpie-link password 更新密码"}
-)
-
 const (
 	phaseConnecting = "connecting" // 正在握手
 	phaseConnected  = "connected"  // 可转发
@@ -27,15 +22,6 @@ const (
 	manualReconnect = "manual"
 	maxEvents       = 200
 )
-
-func (p Profile) config(password string) *ssh.ClientConfig {
-	return &ssh.ClientConfig{User: p.User, Auth: []ssh.AuthMethod{ssh.Password(password)}, HostKeyAlgorithms: []string{ssh.KeyAlgoED25519}, HostKeyCallback: func(_ string, _ net.Addr, key ssh.PublicKey) error {
-		if ssh.FingerprintSHA256(key) != p.Fingerprint {
-			return wrongHost
-		}
-		return nil
-	}}
-}
 
 type event struct {
 	At   time.Time `json:"at"`
@@ -59,8 +45,9 @@ type tunnelState struct {
 // tunnel 的零值可直接使用：没有 kick 通道时不支持手动重连，遇到认证类错误直接返回。
 type tunnel struct {
 	active          atomic.Pointer[ssh.Client]
-	kick            chan struct{}                     // 手动重连请求
-	renew           func() (*ssh.ClientConfig, error) // 停止后重连前重新读取凭据
+	kick            chan struct{}            // 手动重连请求
+	renew           func() (dialFunc, error) // 停止后重连前重新读取凭据
+	notify          func(title, text string) // 长时间中断和恢复时的系统通知，可为空
 	conns, up, down atomic.Int64
 	dials, stalls   atomic.Int64 // 发起过的转发次数；连续开通道超时的次数
 	mu              sync.Mutex
@@ -105,22 +92,6 @@ func (t *tunnel) logf(format string, a ...any) {
 	t.mu.Unlock()
 }
 
-func connect(ctx context.Context, address string, cfg *ssh.ClientConfig) (*ssh.Client, error) {
-	d := net.Dialer{Timeout: 15 * time.Second}
-	conn, e := d.DialContext(ctx, "tcp", address)
-	if e != nil {
-		return nil, e
-	}
-	conn.SetDeadline(time.Now().Add(25 * time.Second))
-	c, ch, r, e := ssh.NewClientConn(conn, address, cfg)
-	if e != nil {
-		conn.Close()
-		return nil, e
-	}
-	conn.SetDeadline(time.Time{})
-	return ssh.NewClient(c, ch, r), nil
-}
-
 // monitor 阻塞到连接不可用为止，返回中断原因；ctx 取消时返回空串。
 func monitor(ctx context.Context, c *ssh.Client, kick <-chan struct{}) string {
 	done := make(chan error, 1)
@@ -162,18 +133,32 @@ func monitor(ctx context.Context, c *ssh.Client, kick <-chan struct{}) string {
 	}
 }
 
-func (t *tunnel) supervise(ctx context.Context, address string, cfg *ssh.ClientConfig, minDelay time.Duration) error {
+// alertAfter：中断持续这么久还没恢复才发系统通知，一两秒内自动重连成功的不打扰。
+var alertAfter = 20 * time.Second
+
+func (t *tunnel) supervise(ctx context.Context, dial dialFunc, minDelay time.Duration) error {
 	delay := minDelay
+	var downSince time.Time
+	alerted := false
+	alert := func(title, text string) {
+		if t.notify != nil {
+			go t.notify(title, text)
+		}
+	}
 	for ctx.Err() == nil {
 		t.enter(phaseConnecting, nil)
-		c, e := connect(ctx, address, cfg)
+		c, closeAll, e := dial(ctx)
 		if ctx.Err() != nil {
 			if c != nil {
-				c.Close()
+				closeAll()
 			}
 			break
 		}
 		if e == nil {
+			if alerted {
+				alert(tr("Tunnel is back", "隧道已恢复"), tr("The SSH tunnel is connected again.", "SSH 隧道已重新连接。"))
+			}
+			downSince, alerted = time.Time{}, false
 			select { // 握手期间的重连请求已经被这次新连接满足
 			case <-t.kick:
 			default:
@@ -185,7 +170,7 @@ func (t *tunnel) supervise(ctx context.Context, address string, cfg *ssh.ClientC
 			t.logf("%s", tr("SSH connected", "SSH 已连接"))
 			reason := monitor(ctx, c, t.kick)
 			t.active.Store(nil)
-			c.Close()
+			closeAll()
 			if ctx.Err() != nil {
 				break
 			}
@@ -199,7 +184,7 @@ func (t *tunnel) supervise(ctx context.Context, address string, cfg *ssh.ClientC
 			}
 			// 有的 SSH 入口连不上目标端口时不是拒绝通道，而是直接断开整条会话。
 			if t.dials.Load() > tried && t.down.Load() == got {
-				reason += tr("; no request was answered by the remote Magpie in this session, check that it is running on the server", "；这次会话里没有请求得到远端 Magpie 的应答，请检查服务器上的 Magpie 是否在运行")
+				reason += tr("; no request was answered by the remote gateway in this session, check that it is running on the server", "；这次会话里没有请求得到远端网关 的应答，请检查服务器上的网关是否在运行")
 			}
 			t.mu.Lock()
 			t.state.Drops++
@@ -210,6 +195,8 @@ func (t *tunnel) supervise(ctx context.Context, address string, cfg *ssh.ClientC
 			var fatal error
 			if errors.Is(e, wrongHost) {
 				fatal = wrongHost
+			} else if errors.Is(e, unknownHost) {
+				fatal = unknownHost
 			} else if strings.Contains(e.Error(), "unable to authenticate") {
 				fatal = wrongLogin
 			}
@@ -219,6 +206,8 @@ func (t *tunnel) supervise(ctx context.Context, address string, cfg *ssh.ClientC
 				}
 				t.enter(phaseStopped, func(s *tunnelState) { s.LastError = fatal.Error() })
 				t.logf(tr("Stopped retrying: %v. Fix it, then press Reconnect in the panel or restart", "已停止重试：%v。处理后在面板点击「重连」或重启程序"), fatal)
+				alert(tr("Tunnel stopped", "隧道已停止"), fatal.Error())
+				downSince, alerted = time.Time{}, false
 				select {
 				case <-ctx.Done():
 					return nil
@@ -226,7 +215,7 @@ func (t *tunnel) supervise(ctx context.Context, address string, cfg *ssh.ClientC
 				}
 				if t.renew != nil {
 					if fresh, e := t.renew(); e == nil {
-						cfg = fresh
+						dial = fresh
 					} else {
 						t.logf(tr("Cannot read the stored credential: %v", "读取凭据失败：%v"), e)
 					}
@@ -238,6 +227,16 @@ func (t *tunnel) supervise(ctx context.Context, address string, cfg *ssh.ClientC
 			t.state.LastError = e.Error()
 			t.mu.Unlock()
 			t.logf(tr("Connection failed: %v; retrying in %s", "连接失败：%v，%s 后重试"), e, delay)
+		}
+		if downSince.IsZero() {
+			downSince = time.Now()
+		}
+		if !alerted && time.Since(downSince) >= alertAfter {
+			alerted = true
+			t.mu.Lock()
+			why := t.state.LastError
+			t.mu.Unlock()
+			alert(tr("Tunnel is down", "隧道已中断"), why)
 		}
 		retry := time.Now().Add(delay)
 		t.enter(phaseWaiting, func(s *tunnelState) { s.RetryAt = &retry })
@@ -287,9 +286,9 @@ func (t *tunnel) keepWarm(ctx context.Context, every time.Duration, probe func()
 		if total := t.up.Load() + t.down.Load(); total == seen && t.active.Load() != nil {
 			e := probe()
 			if e != nil && !failing {
-				t.logf(tr("Idle check: the remote Magpie did not answer (%v)", "空闲探测：远端 Magpie 没有应答（%v）"), e)
+				t.logf(tr("Idle check: the remote gateway did not answer (%v)", "空闲探测：远端网关 没有应答（%v）"), e)
 			} else if e == nil && failing {
-				t.logf("%s", tr("Idle check: the remote Magpie answers again", "空闲探测：远端 Magpie 恢复应答"))
+				t.logf("%s", tr("Idle check: the remote gateway answers again", "空闲探测：远端网关 恢复应答"))
 			}
 			failing = e != nil
 		}
@@ -319,7 +318,7 @@ func (t *tunnel) forward(src net.Conn, target string) {
 	t.dials.Add(1)
 	dst, e := c.DialContext(ctx, "tcp", target)
 	if e != nil {
-		t.logf(tr("Cannot reach the remote Magpie: %v", "无法连接远端 Magpie：%v"), e)
+		t.logf(tr("Cannot reach %s on the server: %v", "无法连接服务器上的 %s：%v"), target, e)
 		// 会话还"连着"却开不了通道：换一条新会话，而不是一直挂着。
 		if errors.Is(e, context.DeadlineExceeded) && t.stalls.Add(1) >= 3 && t.active.Load() == c {
 			t.stalls.Store(0)

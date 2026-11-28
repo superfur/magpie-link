@@ -25,7 +25,7 @@ jobs:
 
   package:
     needs: test
-    runs-on: ubuntu-latest
+    runs-on: macos-latest # the macOS tray icon is built with cgo
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v6
@@ -61,4 +61,5 @@ jobs:
         run: |
           cd dist
           sha256sum -c SHA256SUMS
+          test "$(ls *.zip | wc -l)" -eq 6
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --generate-notes *.zip SHA256SUMS

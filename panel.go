@@ -24,6 +24,7 @@ type panel struct {
 	p       Profile
 	t       *tunnel
 	started time.Time
+	hops    []string   // 依次经过的 SSH 主机，目标主机在最后
 	fetch   sync.Mutex // 同一时刻只向网关读取一次
 	mu      sync.Mutex // 保护 cached
 	cached  *gatewayView
@@ -107,9 +108,7 @@ func (p Profile) gatewayJSON(ctx context.Context, token, path string, out any) e
 	if e != nil {
 		return e
 	}
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
+	authorize(req, token)
 	res, e := gatewayClient.Do(req)
 	if e != nil {
 		return e
@@ -221,6 +220,7 @@ func (g *panel) handler() http.Handler {
 			"profile": map[string]any{
 				"ssh_address": g.p.Address, "ssh_user": g.p.User, "local_port": g.p.LocalPort, "remote_port": g.p.RemotePort,
 				"model": g.p.Model, "small_model": g.p.SmallModel, "base_url": "http://" + loopback(g.p.LocalPort),
+				"hops": g.hops, "forwards": g.p.Forwards,
 			},
 		})
 	})

@@ -8,14 +8,15 @@
 4. 确认要发布的提交在远端可见，再给它打标签：
 
    ```sh
-   git tag v0.2.1
-   git push origin v0.2.1
+   git tag v1.0.0
+   git push origin v1.0.0
    ```
 
 5. `release` 任务会校验六个包，创建同名 GitHub Release，并附上 ZIP 和 `SHA256SUMS`。用户可以在 Releases 页选择系统和处理器。发布权限来自工作流的 `contents: write`，若组织禁用写权限，请由仓库管理员调整。
-6. 下载后可将 `SHA256SUMS` 中对应文件的一行与本机计算值比较。macOS 用 `shasum -a 256`，Linux 用 `sha256sum`，Windows PowerShell 用 `Get-FileHash -Algorithm SHA256`。
+6. 更新 `main` 上的 Homebrew 配方：把 `Formula/magpie-link.rb` 里的 `url` 改成新标签，`sha256` 改成该源码包的校验值（`curl -sL <url> | shasum -a 256`），提交并推送。本仓库同时就是 tap，`brew upgrade` 会读到它。
+7. 下载后可将 `SHA256SUMS` 中对应文件的一行与本机计算值比较。macOS 用 `shasum -a 256`，Linux 用 `sha256sum`，Windows PowerShell 用 `Get-FileHash -Algorithm SHA256`。
 
-安装包按 `scripts/package.py` 里的清单收录程序、安装脚本、中英文文档、示例配置和第三方许可。项目本身以 MIT 许可证发布（见 `LICENSE`）。
+`package` 任务在 macOS 上运行，因为 macOS 的程序要用 cgo 构建托盘图标；Linux 和 Windows 的程序在同一台机器上以纯 Go 交叉编译。安装包按 `scripts/package.py` 里的清单收录程序、安装脚本、中英文文档、示例配置和第三方许可。项目本身以 MIT 许可证发布（见 `LICENSE`）。
 
 ## 更新图片
 

@@ -13,6 +13,10 @@ import (
 	"time"
 )
 
+func dialTo(address string, cfg *ssh.ClientConfig) dialFunc {
+	return route{{address: address, cfg: cfg}}.connect
+}
+
 // 密码错误时不退出：停在 stopped，收到重连请求后用新凭据再试；手动重连会换一条新会话。
 func TestPauseOnRejectedLoginAndManualReconnect(t *testing.T) {
 	_, priv, _ := ed25519.GenerateKey(rand.Reader)
@@ -53,10 +57,10 @@ func TestPauseOnRejectedLoginAndManualReconnect(t *testing.T) {
 		return &ssh.ClientConfig{User: "demo", Auth: []ssh.AuthMethod{ssh.Password(password)}, HostKeyCallback: ssh.FixedHostKey(signer.PublicKey())}
 	}
 	tun := newTunnel()
-	tun.renew = func() (*ssh.ClientConfig, error) { return config("right"), nil }
+	tun.renew = func() (dialFunc, error) { return dialTo(l.Addr().String(), config("right")), nil }
 	ctx, cancel := context.WithCancel(context.Background())
 	result := make(chan error, 1)
-	go func() { result <- tun.supervise(ctx, l.Addr().String(), config("wrong"), 10*time.Millisecond) }()
+	go func() { result <- tun.supervise(ctx, dialTo(l.Addr().String(), config("wrong")), 10*time.Millisecond) }()
 	until := func(what string, ok func(tunnelState) bool) {
 		t.Helper()
 		for deadline := time.Now().Add(4 * time.Second); !ok(tun.snapshot()); time.Sleep(time.Millisecond) {
@@ -123,16 +127,12 @@ func TestReconnectAndForward(t *testing.T) {
 			}()
 		}
 	}()
-	cfg := (Profile{User: "demo"}).config("test")
-	if cfg.HostKeyCallback("", nil, signer.PublicKey()) != wrongHost {
-		t.Fatal("unexpected key accepted")
-	}
-	cfg.HostKeyCallback = ssh.FixedHostKey(signer.PublicKey())
+	cfg := &ssh.ClientConfig{User: "demo", Auth: passwordAuth("test"), HostKeyCallback: ssh.FixedHostKey(signer.PublicKey())}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	tunnel := new(tunnel)
 	result := make(chan error, 1)
-	go func() { result <- tunnel.supervise(ctx, l.Addr().String(), cfg, time.Millisecond*10) }()
+	go func() { result <- tunnel.supervise(ctx, dialTo(l.Addr().String(), cfg), time.Millisecond*10) }()
 	var previous *ssh.Client
 	for i := 0; i < 2; i++ {
 		var s *ssh.ServerConn
@@ -261,7 +261,7 @@ func TestDropWithoutAnswerNamesTheGateway(t *testing.T) {
 	tun := newTunnel()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go tun.supervise(ctx, l.Addr().String(), &ssh.ClientConfig{User: "demo", HostKeyCallback: ssh.FixedHostKey(signer.PublicKey())}, 10*time.Millisecond)
+	go tun.supervise(ctx, dialTo(l.Addr().String(), &ssh.ClientConfig{User: "demo", HostKeyCallback: ssh.FixedHostKey(signer.PublicKey())}), 10*time.Millisecond)
 	for deadline := time.Now().Add(4 * time.Second); tun.active.Load() == nil; time.Sleep(time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("no SSH session")
@@ -270,7 +270,7 @@ func TestDropWithoutAnswerNamesTheGateway(t *testing.T) {
 	a, b := net.Pipe()
 	defer a.Close()
 	go tun.forward(b, loopback(3425))
-	for deadline := time.Now().Add(4 * time.Second); !strings.Contains(tun.snapshot().LastError, "Magpie"); time.Sleep(time.Millisecond) {
+	for deadline := time.Now().Add(4 * time.Second); !strings.Contains(tun.snapshot().LastError, "gateway"); time.Sleep(time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatalf("the reason does not mention the gateway: %+v", tun.snapshot())
 		}

@@ -4,20 +4,56 @@
 
 ## 配置位置和凭据
 
-`magpie-link init` 会打印个人配置的路径，并在首次运行时创建模板。macOS 默认在 `~/Library/Application Support/magpie-link`，Linux 在 `~/.config/magpie-link`（支持 `XDG_CONFIG_HOME`），Windows 在 `%AppData%\magpie-link`。已有文件不会被覆盖。设置 `MAGPIE_LINK_CONFIG` 可以改用别处的配置文件，比如再开一条隧道。
+`magpie-link init` 会打印个人配置的路径，并在首次运行时创建模板。macOS 默认在 `~/Library/Application Support/magpie-link`，Linux 在 `~/.config/magpie-link`（支持 `XDG_CONFIG_HOME`），Windows 在 `%AppData%\magpie-link`。已有文件不会被覆盖。要再开一条隧道，`magpie-link -p work <命令>` 会使用同一目录下的 `work.json`（记得换一个 `local_port`）；`MAGPIE_LINK_CONFIG` 可以指向任意位置的配置文件。
 
 | 字段 | 填写内容 |
 |---|---|
-| `ssh_address` | 客户端可达的 SSH 入口，形如 `ssh.example.org:22` |
-| `ssh_user` | 入口使用的账号，网关场景可包含目标路由 |
-| `ssh_host_fingerprint` | 管理员核实过的 ED25519 主机指纹，含 `SHA256:` 前缀 |
-| `local_port` / `remote_port` | 本机应用连接的端口 / 服务器上 Magpie 的回环端口 |
+| `ssh_address` | 客户端可达的 SSH 主机，形如 `ssh.example.org:22`，或 `~/.ssh/config` 里的 `Host` 别名 |
+| `ssh_user` | 该主机使用的账号，SSH 网关场景可包含目标路由。使用别名时可省略 |
+| `ssh_host_fingerprint` | 管理员核实过的 ED25519 主机指纹，含 `SHA256:` 前缀。省略时改为按 `~/.ssh/known_hosts` 校验主机 |
+| `ssh_auth` | 可选。`password`（默认）、`key` 或 `agent`。见[登录方式](#登录方式) |
+| `ssh_identity_file` | 可选，配合 `"ssh_auth": "key"`。要使用的私钥，例如 `~/.ssh/id_ed25519` |
+| `ssh_jump` | 可选。依次经过的跳板机。见[跳板机](#跳板机) |
+| `local_port` / `remote_port` | 本机应用连接的端口 / 服务器上网关的回环端口 |
+| `forwards` | 可选。额外的端口转发，例如 `[{"local_port": 15432, "remote": "127.0.0.1:5432"}]`；`remote` 在 SSH 服务器上解析 |
 | `model` / `small_model` | 网关公布的主模型和快速模型 ID，空字符串表示沿用已有环境 |
 | `gateway_requires_token` | 网关需要 Bearer token 时填 `true`，并执行 `magpie-link token` |
 | `panel_port` | 可选。图形面板端口，省略时为 `local_port + 1` |
 | `language` | 可选。`en`（默认）或 `zh`，决定命令行输出和隧道事件的语言 |
+| `notifications` | 可选。填 `false` 关闭"隧道长时间中断 / 恢复"的系统通知 |
 
-`setup` 交互式录入 SSH 密码，配置要求时再录入网关 token。两者保存在 macOS 钥匙串、Windows 凭据管理器或 Linux Secret Service，按 SSH 地址、账号和指纹隔离。换电脑需要重新录入。`password` 和 `token` 分别更新对应凭据。Linux 桌面需要已解锁的 Secret Service；密码库不可用时，前台 `run` 可以把 SSH 密码留在内存里直到退出。
+`setup` 交互式录入登录所需的凭据：SSH 密码（每台跳板机各一个）或加密私钥的口令，配置要求时再录入网关 token。它们保存在 macOS 钥匙串、Windows 凭据管理器或 Linux Secret Service，按 SSH 地址、账号和指纹隔离。换电脑需要重新录入。`password` 和 `token` 分别更新对应凭据。Linux 桌面需要已解锁的 Secret Service；密码库不可用时，前台 `run` 可以把 SSH 密码留在内存里直到退出。
+
+## 登录方式
+
+| `ssh_auth` | 怎么登录 | `setup` 会问什么 |
+|---|---|---|
+| `password` | 用保存的密码，也能应答只问一个问题的 keyboard-interactive | 密码 |
+| `key` | `ssh_identity_file`；没有则用 `~/.ssh/config` 的 `IdentityFile`；再没有则用 `~/.ssh/id_ed25519`、`id_ecdsa`、`id_rsa` | 口令，仅当私钥加密时 |
+| `agent` | 正在运行的 `ssh-agent` 里的密钥：`~/.ssh/config` 的 `IdentityAgent`，否则 `SSH_AUTH_SOCK`，Windows 上否则用 OpenSSH agent 管道 | 不需要 |
+
+`ssh_address` 没有写端口时，会当作 `~/.ssh/config` 里的 `Host` 别名去查，并从那里读取 `HostName`、`Port`、`User`、`IdentityFile`、`IdentityAgent` 和 `ProxyJump`。Magpie Link 配置里写了的值优先于 `~/.ssh/config`。所以如果 `ssh myserver` 已经能登录，SSH 部分这样写就够了：
+
+```json
+"ssh_address": "myserver",
+"ssh_auth": "agent",
+```
+
+没有填 `ssh_host_fingerprint` 时，主机密钥必须已经在 `~/.ssh/known_hosts` 里：先用 `ssh` 连接一次并在那里核实指纹。遇到未知主机或密钥变化，隧道会停下而不是询问。
+
+后台服务只能用到登录会话提供的 agent。macOS 上是这样的；Linux 上请确认用户服务能拿到 `SSH_AUTH_SOCK`，否则改用 `key`。
+
+## 跳板机
+
+`~/.ssh/config` 里的 `ProxyJump` 会自动沿用，包括多级。也可以直接在这里配置：
+
+```json
+"ssh_jump": [
+  {"address": "bastion.example.org:22", "user": "me", "host_fingerprint": "SHA256:…"}
+],
+```
+
+每一项的 `address` 同样可以写别名，`host_fingerprint` 同样可以省略。跳板机使用与目标主机相同的 `ssh_auth`；密码登录时 `setup` 会逐台询问。面板会显示路径上的每一跳。
 
 ## 图形面板
 
@@ -35,13 +71,21 @@
 | 开始使用 | 可一键复制的接口地址和命令；网关提供的模型，配置中使用的会高亮 |
 | 隧道事件 | 最近 200 条连接事件，每次中断都带原因 |
 
-额度和用量来自 Magpie 的 `/v1/magpie/quotas` 和 `/v1/magpie/usage` 接口。网关没有这些接口时，面板仍然显示隧道状态和模型列表。语言切换在右上角；明暗主题跟随系统外观。
+额度和用量来自 Magpie 的 `/v1/magpie/quotas` 和 `/v1/magpie/usage` 接口。换成其他网关时，面板仍然显示隧道状态、连接路径和模型列表（`/v1/models`）。语言切换在右上角；明暗主题跟随系统外观。
 
 面板只监听 `127.0.0.1`，拒绝不是以该地址访问的请求，也不会返回密码、token 或指纹。终端里用 `magpie-link status` 能看到同样的信息，`magpie-link reconnect` 等同于点击重连按钮。
 
+## 托盘图标和系统通知
+
+`magpie-link tray` 为已经在运行的实例在菜单栏或系统托盘显示一个图标：已连接为绿色，连接中或等待重试为黄色，已停止为红色，没有实例在运行为灰色。菜单里可以打开面板和重连。托盘是一个只读取状态的独立小进程，关掉它不会影响隧道。安装脚本会让它随登录启动。
+
+隧道中断超过 20 秒、之后恢复，以及因为登录被拒或主机密钥问题而停止时，隧道进程会发一条系统通知；很快重连成功的短暂中断不打扰。配置 `"notifications": false` 可以关闭。macOS 用 `osascript`，Linux 用 `notify-send`，Windows 用 PowerShell 弹出通知。
+
+macOS 的托盘图标包含在发布包和 Homebrew 构建里；用 `CGO_ENABLED=0` 自行编译的版本没有托盘。
+
 ## 安装后台服务
 
-先完成 `init` 和配置，并结束前台实例或占用同一端口的旧隧道。macOS / Linux 在解压目录运行 `sh install.sh`，Windows 双击 `install.cmd`。之后隧道会在登录后自动启动，崩溃时自动拉起。
+先完成 `init` 和配置，并结束前台实例或占用同一端口的旧隧道。macOS / Linux 在解压目录运行 `sh install.sh`，Windows 双击 `install.cmd`。之后隧道会在登录后自动启动，崩溃时自动拉起。用 Homebrew 安装时，`brew services start magpie-link` 在 macOS 和 Linux 上起同样的作用；安装脚本和 Homebrew 服务二选一，否则两者会争抢同一个端口。
 
 | 系统 | 检查或重启 | 日志与卸载 |
 |---|---|---|
@@ -57,7 +101,7 @@
 - 中断后 1 秒重连；持续失败时等待时间翻倍，最长 30 秒。
 - 重连期间，新请求最多等待 10 秒而不是立刻失败。会话断开时正在进行的请求需要由应用重新发起。
 - 有些 SSH 入口会断开几分钟内没有数据的会话。隧道完全空闲满两分钟时，客户端会向网关发一个很小的请求，让会话保持使用状态。
-- 密码被拒或指纹不匹配时停止重试，因为重复尝试无济于事，还可能锁定账号。处理好原因（运行 `magpie-link password`，或修改配置里的指纹后重启），再点 **重连**。
+- 登录被拒、主机未知或主机密钥不匹配时停止重试，因为重复尝试无济于事，还可能锁定账号。处理好原因（运行 `magpie-link setup` 或 `password`，检查密钥、`known_hosts`，或修改配置里的指纹后重启），再点 **重连**。
 
 ## 从项目启动 Claude Code
 
@@ -73,14 +117,16 @@ Windows PowerShell：
 & "$env:LOCALAPPDATA\MagpieLink\magpie-link.exe" claude
 ```
 
-`claude` 之后的参数会原样传递，退出码就是 Claude Code 自己的退出码。其他支持 Anthropic 接口的客户端，基础地址填 `http://127.0.0.1:13425`；支持 OpenAI 兼容接口的通常要加 `/v1`。端口按实际的 `local_port` 调整。
+`claude` 之后的参数会原样传递，退出码就是 Claude Code 自己的退出码。其他支持 Anthropic 接口的客户端，基础地址填 `http://127.0.0.1:13425`；支持 OpenAI 兼容接口的通常要加 `/v1`。端口按实际的 `local_port` 调整。`magpie-link env` 会把这些打印成环境变量，`eval "$(magpie-link env)"` 即可为当前终端设置好（PowerShell 用 `magpie-link env | Invoke-Expression`）。
 
 ## 排查问题
 
 | 现象 | 检查什么 |
 |---|---|
 | 提示监听 `127.0.0.1:13425` 失败 | 已经有实例在运行，直接用 `magpie-link ui` 或 `status`；从 0.1 升级后要重新执行安装脚本，让后台服务换成新程序 |
-| 面板显示"已停止" | 看红色提示：更新密码或核实指纹，然后点重连 |
-| 隧道已连接但网关检查失败 | SSH 入口的转发权限、Magpie 所在主机和端口、token。见[服务器准备](server.md#4-故障定位) |
+| 面板显示"已停止" | 看红色提示：更新密码、检查密钥或 agent，或核实主机密钥，然后点重连 |
+| "known_hosts 里没有这台 SSH 主机" | 先用 `ssh` 连接一次记录主机密钥，或填写 `ssh_host_fingerprint` |
+| 后台服务报"没有找到 ssh-agent" | 服务拿不到 `SSH_AUTH_SOCK`；改用 `"ssh_auth": "key"`，或把这个变量提供给用户服务 |
+| 隧道已连接但网关检查失败 | SSH 入口的转发权限、网关所在主机和端口、token。见[服务器准备](server.md#4-故障定位) |
 | 频繁出现"服务器关闭了连接" | SSH 入口有会话时长或空闲限制，事件列表能看出每次会话持续了多久 |
-| 面板里没有额度 | 网关没有提供 `/v1/magpie/quotas`，请升级 Magpie |
+| 面板里没有额度 | 网关没有提供 `/v1/magpie/quotas`，这个视图是 Magpie 特有的 |
