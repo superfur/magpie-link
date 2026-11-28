@@ -24,7 +24,8 @@ type panel struct {
 	p       Profile
 	t       *tunnel
 	started time.Time
-	mu      sync.Mutex
+	fetch   sync.Mutex // 同一时刻只向网关读取一次
+	mu      sync.Mutex // 保护 cached
 	cached  *gatewayView
 }
 
@@ -174,10 +175,13 @@ func (p Profile) gateway(ctx context.Context, token string) *gatewayView {
 }
 
 func (g *panel) gateway(ctx context.Context) *gatewayView {
+	g.fetch.Lock()
+	defer g.fetch.Unlock()
 	g.mu.Lock()
-	defer g.mu.Unlock()
-	if g.cached != nil && time.Since(g.cached.CheckedAt) < 5*time.Second {
-		return g.cached
+	cached := g.cached
+	g.mu.Unlock()
+	if cached != nil && time.Since(cached.CheckedAt) < 5*time.Second {
+		return cached
 	}
 	if g.t.snapshot().Phase != phaseConnected {
 		return &gatewayView{CheckedAt: time.Now(), Error: tr("The tunnel is down, the gateway cannot be reached", "隧道未连接，暂时读不到网关")}
@@ -189,8 +193,15 @@ func (g *panel) gateway(ctx context.Context) *gatewayView {
 			return &gatewayView{CheckedAt: time.Now(), Error: tr("No gateway token in the system keychain, run magpie-link token first", "系统密码库里没有网关 token，请先运行 magpie-link token")}
 		}
 	}
-	g.cached = g.p.gateway(ctx, token)
-	return g.cached
+	v := g.p.gateway(ctx, token)
+	g.mu.Lock()
+	if v.OK { // 失败的结果不缓存，重连成功后立刻能读到新数据
+		g.cached = v
+	} else {
+		g.cached = nil
+	}
+	g.mu.Unlock()
+	return v
 }
 
 func (g *panel) handler() http.Handler {
@@ -215,10 +226,10 @@ func (g *panel) handler() http.Handler {
 	})
 	mux.HandleFunc("GET /api/gateway", func(w http.ResponseWriter, r *http.Request) { reply(w, g.gateway(r.Context())) })
 	mux.HandleFunc("POST /api/reconnect", func(w http.ResponseWriter, r *http.Request) {
+		g.t.reconnect() // 先重连：读取网关的请求可能正卡在失效的会话上
 		g.mu.Lock()
 		g.cached = nil
 		g.mu.Unlock()
-		g.t.reconnect()
 		w.WriteHeader(http.StatusNoContent)
 	})
 	local := loopback(g.p.panelPort())

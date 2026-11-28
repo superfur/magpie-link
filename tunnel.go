@@ -62,6 +62,7 @@ type tunnel struct {
 	kick            chan struct{}                     // 手动重连请求
 	renew           func() (*ssh.ClientConfig, error) // 停止后重连前重新读取凭据
 	conns, up, down atomic.Int64
+	dials, stalls   atomic.Int64 // 发起过的转发次数；连续开通道超时的次数
 	mu              sync.Mutex
 	state           tunnelState
 }
@@ -177,7 +178,8 @@ func (t *tunnel) supervise(ctx context.Context, address string, cfg *ssh.ClientC
 			case <-t.kick:
 			default:
 			}
-			since := time.Now()
+			since, tried, got := time.Now(), t.dials.Load(), t.down.Load()
+			t.stalls.Store(0)
 			t.active.Store(c)
 			t.enter(phaseConnected, func(s *tunnelState) { s.Connects++; s.LastError = "" })
 			t.logf("%s", tr("SSH connected", "SSH 已连接"))
@@ -194,6 +196,10 @@ func (t *tunnel) supervise(ctx context.Context, address string, cfg *ssh.ClientC
 			}
 			if time.Since(since) > time.Minute {
 				delay = minDelay
+			}
+			// 有的 SSH 入口连不上目标端口时不是拒绝通道，而是直接断开整条会话。
+			if t.dials.Load() > tried && t.down.Load() == got {
+				reason += tr("; no request was answered by the remote Magpie in this session, check that it is running on the server", "；这次会话里没有请求得到远端 Magpie 的应答，请检查服务器上的 Magpie 是否在运行")
 			}
 			t.mu.Lock()
 			t.state.Drops++
@@ -267,10 +273,11 @@ func (t *tunnel) client(wait time.Duration) *ssh.Client {
 
 // keepWarm 在隧道连着却整段时间没有流量时触发一次探测。
 // 有些 SSH 入口只把通道数据算作活动，空闲几分钟就断开会话，SSH 层的保活挡不住。
-func (t *tunnel) keepWarm(ctx context.Context, every time.Duration, probe func()) {
+// 探测结果变化时记一条事件：隧道连着但远端网关不应答的情况能在日志里看出来。
+func (t *tunnel) keepWarm(ctx context.Context, every time.Duration, probe func() error) {
 	ticker := time.NewTicker(every)
 	defer ticker.Stop()
-	seen := int64(-1)
+	seen, failing := int64(-1), false
 	for {
 		select {
 		case <-ctx.Done():
@@ -278,7 +285,13 @@ func (t *tunnel) keepWarm(ctx context.Context, every time.Duration, probe func()
 		case <-ticker.C:
 		}
 		if total := t.up.Load() + t.down.Load(); total == seen && t.active.Load() != nil {
-			probe()
+			e := probe()
+			if e != nil && !failing {
+				t.logf(tr("Idle check: the remote Magpie did not answer (%v)", "空闲探测：远端 Magpie 没有应答（%v）"), e)
+			} else if e == nil && failing {
+				t.logf("%s", tr("Idle check: the remote Magpie answers again", "空闲探测：远端 Magpie 恢复应答"))
+			}
+			failing = e != nil
 		}
 		seen = t.up.Load() + t.down.Load()
 	}
@@ -303,11 +316,19 @@ func (t *tunnel) forward(src net.Conn, target string) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
+	t.dials.Add(1)
 	dst, e := c.DialContext(ctx, "tcp", target)
 	if e != nil {
 		t.logf(tr("Cannot reach the remote Magpie: %v", "无法连接远端 Magpie：%v"), e)
+		// 会话还"连着"却开不了通道：换一条新会话，而不是一直挂着。
+		if errors.Is(e, context.DeadlineExceeded) && t.stalls.Add(1) >= 3 && t.active.Load() == c {
+			t.stalls.Store(0)
+			t.logf("%s", tr("The SSH session no longer opens channels, replacing it", "当前 SSH 会话已无法开通道，正在更换会话"))
+			t.reconnect()
+		}
 		return
 	}
+	t.stalls.Store(0)
 	defer dst.Close()
 	t.conns.Add(1)
 	defer t.conns.Add(-1)

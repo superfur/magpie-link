@@ -1,5 +1,18 @@
 # Changelog · 更新日志
 
+## 0.2.2 — 2026-11-28
+
+### Fixed · 修复
+
+- When the SSH entry cannot reach the remote Magpie it may close the whole session instead of refusing the request, which looked like an unexplained drop every two minutes on an idle tunnel. The interruption now says that no request was answered by the remote Magpie, and the idle check logs when the gateway stops and resumes answering.
+  SSH 入口连不上远端 Magpie 时，可能直接断开整条会话而不是拒绝请求，空闲隧道上表现为每两分钟一次原因不明的中断。现在中断原因会指出"没有请求得到远端 Magpie 的应答"，空闲探测也会在网关停止应答和恢复应答时各记一条事件。
+- A session that stays connected but no longer opens channels is replaced after three timeouts in a row instead of hanging until the server closes it.
+  会话还连着却开不了通道时，连续三次超时后自动更换会话，不再一直挂到服务器断开。
+- The Reconnect button no longer waits behind a gateway request that is stuck on the dead session, and a failed gateway reading is not cached, so the panel shows fresh data right after a reconnect.
+  「重连」按钮不再被卡在失效会话上的网关请求挡住；读取网关失败的结果不再缓存，重连后面板立刻显示新数据。
+- The panel only redraws what changed: selected text, scroll positions and the "Copied" hint survive the two-second refresh. It no longer flashes "Panel offline" while loading, and Reconnect stays busy until a new SSH session is actually up.
+  面板只重绘有变化的部分：选中的文字、滚动位置和"已复制"提示不会被每两秒一次的刷新冲掉；加载时不再闪现"面板离线"；「重连」会保持忙碌状态直到新的 SSH 会话真正建立。
+
 ## 0.2.1 — 2026-11-27
 
 ### Fixed · 修复

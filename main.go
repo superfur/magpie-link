@@ -271,10 +271,12 @@ func (p Profile) serve(open bool) error {
 			openBrowser(p.panelURL())
 		}
 	}
-	go t.keepWarm(ctx, 2*time.Minute, func() {
-		if res, e := gatewayClient.Get("http://" + local + "/"); e == nil {
+	go t.keepWarm(ctx, 2*time.Minute, func() error {
+		res, e := gatewayClient.Get("http://" + local + "/")
+		if e == nil {
 			res.Body.Close()
 		}
+		return e
 	})
 	go func() {
 		for {

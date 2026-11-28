@@ -202,7 +202,7 @@ const T = {
   },
 };
 let lang = localStorage.getItem("magpie-link-lang") || "en", chosen = !!localStorage.getItem("magpie-link-lang");
-let state = null, gateway = null, offline = false, busy = false;
+let state = null, gateway = null, offline = false, busy = false, busyFrom = 0;
 const t = (k, ...a) => { const v = T[lang][k] ?? T.en[k] ?? k; return typeof v === "function" ? v(...a) : v; };
 const $ = id => document.getElementById(id);
 function h(tag, attrs, ...kids) {
@@ -212,6 +212,9 @@ function h(tag, attrs, ...kids) {
   return e;
 }
 const fill = (el, ...kids) => { el.replaceChildren(...kids.flat().filter(k => k != null && k !== false)); return el; };
+// 内容没变就不重建节点：轮询不会冲掉选中的文字、滚动位置和"已复制"提示。
+const painted = new WeakMap();
+function paint(el, key, build) { key = lang + "\n" + JSON.stringify(key); if (painted.get(el) === key) return false; painted.set(el, key); fill(el, build()); return true; }
 const num = (n, d = 1) => { n = +n || 0; const a = Math.abs(n);
   return a >= 1e9 ? (n / 1e9).toFixed(d) + "B" : a >= 1e6 ? (n / 1e6).toFixed(d) + "M" : a >= 1e4 ? (n / 1e3).toFixed(d) + "K" : n.toLocaleString("en-US"); };
 const bytes = n => n >= 1 << 30 ? (n / (1 << 30)).toFixed(2) + " GB" : n >= 1 << 20 ? (n / (1 << 20)).toFixed(1) + " MB" : n >= 1024 ? (n / 1024).toFixed(0) + " KB" : n + " B";
@@ -229,24 +232,24 @@ const dayClock = d => { d = new Date(d); const same = d.toDateString() === new D
 function tile(label, value, small) { return h("div", { class: "tile" }, h("label", null, label), h("b", null, value), small && h("small", null, small)); }
 
 function renderLink() {
-  const tun = state && state.tunnel, phase = offline || !tun ? "offline" : tun.phase || "connecting";
+  const tun = state && state.tunnel, phase = offline ? "offline" : (tun && tun.phase) || "connecting";
   $("link").dataset.phase = phase;
   $("phase").textContent = t(phase);
   const now = Date.now();
-  $("since").textContent = phase === "offline" ? "" : phase === "waiting" && tun.retry_at ? t("retryIn", span(new Date(tun.retry_at) - now)) : t("for", span(now - new Date(tun.since)));
+  $("since").textContent = !tun || phase === "offline" ? "" : phase === "waiting" && tun.retry_at ? t("retryIn", span(new Date(tun.retry_at) - now)) : t("for", span(now - new Date(tun.since)));
   const btn = $("reconnect");
-  btn.disabled = phase === "offline" || busy; btn.classList.toggle("busy", busy);
+  btn.disabled = !tun || phase === "offline" || busy; btn.classList.toggle("busy", busy);
   btn.querySelector("span").textContent = busy ? t("reconnecting") : t("reconnect");
   const alerts = [];
-  if (phase === "offline") alerts.push(h("div", { class: "alert" }, t("offlineHint")));
-  else if (tun.last_error) alerts.push(h("div", { class: "alert" + (phase === "connected" ? " warn" : "") }, (phase === "connected" ? t("lastIssue") : "") + tun.last_error));
-  for (const w of (gateway && gateway.warnings) || []) alerts.push(h("div", { class: "alert warn" }, w));
-  if (phase === "connected" && gateway && !gateway.ok && gateway.error) alerts.push(h("div", { class: "alert" }, gateway.error));
-  fill($("alerts"), alerts);
+  if (phase === "offline") alerts.push(["alert", t("offlineHint")]);
+  else if (tun && tun.last_error) alerts.push(["alert" + (phase === "connected" ? " warn" : ""), (phase === "connected" ? t("lastIssue") : "") + tun.last_error]);
+  for (const w of (gateway && gateway.warnings) || []) alerts.push(["alert warn", w]);
+  if (phase === "connected" && gateway && !gateway.ok && gateway.error) alerts.push(["alert", gateway.error]);
+  paint($("alerts"), alerts, () => alerts.map(([cls, text]) => h("div", { class: cls }, text)));
   if (!state) return;
   const p = state.profile, hop = (k, v) => h("div", { class: "hop", title: v }, h("em", null, t(k)), v);
-  fill($("route"), hop("app", "127.0.0.1:" + p.local_port), h("i", { class: "wire" }), hop("ssh", p.ssh_address), h("i", { class: "wire" }),
-    hop("gateway", "127.0.0.1:" + p.remote_port + (gateway && gateway.version ? " · v" + gateway.version : "")));
+  const remote = "127.0.0.1:" + p.remote_port + (gateway && gateway.version ? " · v" + gateway.version : "");
+  paint($("route"), [p.local_port, p.ssh_address, remote], () => [hop("app", "127.0.0.1:" + p.local_port), h("i", { class: "wire" }), hop("ssh", p.ssh_address), h("i", { class: "wire" }), hop("gateway", remote)]);
   fill($("tiles"),
     tile(t("latency"), gateway && gateway.ok ? gateway.latency_ms + "" : "—", gateway && gateway.ok ? "ms" : ""),
     tile(t("conns"), tun.active_conns + ""),
@@ -301,21 +304,22 @@ function renderUsage() {
 
 function renderLists() {
   const ok = gateway && gateway.ok, rows = (ok && gateway.requests) || [];
-  fill($("requests"), !rows.length ? h("div", { class: "empty" }, t(ok ? "noRequests" : "noGateway")) : h("table", null,
+  const stamp = [ok, gateway && gateway.checked_at];
+  paint($("requests"), stamp, () => !rows.length ? h("div", { class: "empty" }, t(ok ? "noRequests" : "noGateway")) : h("table", null,
     h("thead", null, h("tr", null, ["time", "model", "tokIn", "tokOut", "cacheCol", "dur", "costCol", "status"].map(k => h("th", null, t(k))))),
     h("tbody", null, rows.map(r => h("tr", null, h("td", null, clock(r.t, true)), h("td", { title: r.model }, r.model), h("td", null, num(r.in)), h("td", null, num(r.out)),
       h("td", null, num(r.cache_read)), h("td", null, (r.ms / 1000).toFixed(1) + "s"), h("td", null, "$" + (+r.cost).toFixed(3)), h("td", r.status >= 400 ? { class: "bad" } : null, r.status || "—"))))));
   const p = state && state.profile, models = (ok && gateway.models) || [];
   $("modelNote").textContent = models.length ? t("inUse", models.length) : "";
-  fill($("models"), models.length ? models.map(m => h("span", { class: p && (m.id === p.model || m.id === p.small_model) ? "use" : "", title: m.display_name || "" }, m.id)) : h("div", { class: "empty" }, t("noGateway")));
+  paint($("models"), [stamp, p && p.model, p && p.small_model], () => models.length ? models.map(m => h("span", { class: p && (m.id === p.model || m.id === p.small_model) ? "use" : "", title: m.display_name || "" }, m.id)) : h("div", { class: "empty" }, t("noGateway")));
   if (p) {
     const row = (label, text) => h("div", { class: "copy" }, h("label", null, label), h("code", { title: text }, text), h("button", { type: "button", onclick: e => {
       navigator.clipboard.writeText(text).then(() => { e.target.textContent = t("copied"); setTimeout(() => e.target.textContent = t("copy"), 1200); }); } }, t("copy")));
-    fill($("howto"), row(t("baseUrl"), p.base_url), row(t("claude"), "magpie-link claude"), row("curl", "curl " + p.base_url + "/v1/models"));
+    paint($("howto"), p.base_url, () => [row(t("baseUrl"), p.base_url), row(t("claude"), "magpie-link claude"), row("curl", "curl " + p.base_url + "/v1/models")]);
   }
   const ev = (state && state.tunnel.events) || [], log = $("log"), stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
-  fill(log, ev.length ? ev.map(e => h("li", null, h("time", null, dayClock(e.at) + ":" + String(new Date(e.at).getSeconds()).padStart(2, "0")), h("span", null, e.text))) : h("li", { class: "empty" }, t("noEvents")));
-  if (stick) log.scrollTop = log.scrollHeight;
+  const last = ev[ev.length - 1];
+  if (paint(log, [ev.length, last && last.at], () => ev.length ? ev.map(e => h("li", null, h("time", null, dayClock(e.at) + ":" + String(new Date(e.at).getSeconds()).padStart(2, "0")), h("span", null, e.text))) : h("li", { class: "empty" }, t("noEvents"))) && stick) log.scrollTop = log.scrollHeight;
 }
 
 function render(all) {
@@ -327,14 +331,15 @@ function render(all) {
   if (state) $("stamp").textContent = "v" + state.version + " · " + t("updated", clock(state.now, true));
 }
 
-let lastPhase = "";
+let lastPhase = "", busyTimer = 0;
 async function pollState() {
   try {
     const r = await fetch("api/state"); if (!r.ok) throw 0;
     state = await r.json(); offline = false;
     if (!chosen && T[state.language]) { lang = state.language; chosen = true; } // 没选过语言时跟随程序的语言设置
     const phase = state.tunnel.phase;
-    if (phase === "connected" && lastPhase !== "connected") { busy = false; pollGateway(); }
+    if (busy && (phase === "stopped" || (phase === "connected" && state.tunnel.connects > busyFrom))) busy = false;
+    if (phase === "connected" && lastPhase !== "connected") pollGateway();
     lastPhase = phase;
   } catch { offline = true; lastPhase = ""; gateway = null; busy = false; render(true); return; }
   render(false);
@@ -344,9 +349,9 @@ async function pollGateway() {
   render(true);
 }
 $("reconnect").addEventListener("click", async () => {
-  busy = true; lastPhase = ""; render(false);
+  busy = true; busyFrom = state ? state.tunnel.connects : 0; lastPhase = ""; render(false);
   try { await fetch("api/reconnect", { method: "POST", headers: { "X-Magpie-Link": "1" } }); } catch {}
-  setTimeout(() => { busy = false; render(false); }, 8000);
+  clearTimeout(busyTimer); busyTimer = setTimeout(() => { busy = false; render(false); }, 30000);
   pollState();
 });
 document.querySelectorAll("[data-lang]").forEach(b => b.addEventListener("click", () => { lang = b.dataset.lang; chosen = true; localStorage.setItem("magpie-link-lang", lang); render(true); }));

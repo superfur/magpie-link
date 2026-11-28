@@ -7,6 +7,7 @@ import (
 	"golang.org/x/crypto/ssh"
 	"io"
 	"net"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -192,7 +193,15 @@ func TestKeepWarmOnlyProbesWhenIdle(t *testing.T) {
 			}
 		}
 	}()
-	go tun.keepWarm(ctx, 20*time.Millisecond, func() { probes <- struct{}{} })
+	var down atomic.Bool
+	down.Store(true)
+	go tun.keepWarm(ctx, 20*time.Millisecond, func() error {
+		probes <- struct{}{}
+		if down.Load() {
+			return io.ErrUnexpectedEOF
+		}
+		return nil
+	})
 	select {
 	case <-probes:
 		t.Fatal("probed a busy tunnel")
@@ -203,5 +212,67 @@ func TestKeepWarmOnlyProbesWhenIdle(t *testing.T) {
 	case <-probes:
 	case <-time.After(2 * time.Second):
 		t.Fatal("idle tunnel was not probed")
+	}
+	// 探测结果只在变化时记事件：失败一条，恢复一条。
+	for i := 0; i < 3; i++ {
+		<-probes
+	}
+	down.Store(false)
+	for i := 0; i < 3; i++ {
+		<-probes
+	}
+	cancel()
+	if ev := tun.snapshot().Events; len(ev) != 2 {
+		t.Fatalf("want one failure and one recovery event, got %+v", ev)
+	}
+}
+
+// 入口连不上目标端口时直接断开整条会话：中断原因里要点明网关没有应答。
+func TestDropWithoutAnswerNamesTheGateway(t *testing.T) {
+	_, priv, _ := ed25519.GenerateKey(rand.Reader)
+	signer, _ := ssh.NewSignerFromKey(priv)
+	sc := &ssh.ServerConfig{NoClientAuth: true}
+	sc.AddHostKey(signer)
+	l, e := net.Listen("tcp4", "127.0.0.1:0")
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer l.Close()
+	go func() {
+		for {
+			raw, e := l.Accept()
+			if e != nil {
+				return
+			}
+			go func() {
+				c, ch, r, e := ssh.NewServerConn(raw, sc)
+				if e != nil {
+					return
+				}
+				go ssh.DiscardRequests(r)
+				for in := range ch {
+					if _, _, e := in.Accept(); e == nil {
+						c.Close()
+					}
+				}
+			}()
+		}
+	}()
+	tun := newTunnel()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go tun.supervise(ctx, l.Addr().String(), &ssh.ClientConfig{User: "demo", HostKeyCallback: ssh.FixedHostKey(signer.PublicKey())}, 10*time.Millisecond)
+	for deadline := time.Now().Add(4 * time.Second); tun.active.Load() == nil; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("no SSH session")
+		}
+	}
+	a, b := net.Pipe()
+	defer a.Close()
+	go tun.forward(b, loopback(3425))
+	for deadline := time.Now().Add(4 * time.Second); !strings.Contains(tun.snapshot().LastError, "Magpie"); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("the reason does not mention the gateway: %+v", tun.snapshot())
+		}
 	}
 }
