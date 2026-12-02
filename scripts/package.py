@@ -40,7 +40,8 @@ def main():
                     package.write(binary, name)
                     for file in DOCUMENTS:
                         package.write(ROOT / file, file)
-                    for file in (("install.cmd", "install.ps1") if windows else ("install.sh",)):
+                    for file in (("install.cmd", "install.ps1", "MagpieLinkLauncher.psd1", "MagpieLinkLauncher.psm1")
+                                 if windows else ("install.sh",)):
                         package.write(ROOT / "package" / file, file)
                 with zipfile.ZipFile(archive) as package:
                     if package.testzip() is not None:

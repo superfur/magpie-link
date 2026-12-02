@@ -1,6 +1,6 @@
 # Client guide
 
-Use `magpie-link disconnect` or **Disconnect** in the panel to close SSH and all forwarded sessions. The local panel stays available. Use **Connect** or `magpie-link reconnect` to resume. Manual disconnect persists per profile across restarts.
+Use `magpie-link disconnect` or **Disconnect** in the panel to close SSH and all forwarded sessions. The local panel stays available. Use **Connect** or `magpie-link reconnect` to resume. If the local instance has exited, `reconnect` starts it in the background first. Manual disconnect persists per profile until you explicitly reconnect.
 
 **English** · [简体中文](zh-CN/client.md)
 
@@ -75,7 +75,7 @@ Each entry accepts an alias as `address` and may omit `host_fingerprint`, exactl
 
 Quota and usage come from Magpie's `/v1/magpie/quotas` and `/v1/magpie/usage` endpoints. With any other gateway the panel still shows the tunnel, the path and the model list (`/v1/models`). The language switch is in the top right corner; the panel follows your system's light or dark appearance.
 
-The panel listens only on `127.0.0.1`, rejects requests that do not address it by that name, and never returns the password, the token or the fingerprint. The same information is available in a terminal with `magpie-link status`, and `magpie-link reconnect` does what the button does.
+The panel listens only on `127.0.0.1`, rejects requests that do not address it by that name, and never returns the password, the token or the fingerprint. The same information is available in a terminal with `magpie-link status`.
 
 ## Tray icon and notifications
 
@@ -93,9 +93,11 @@ Finish `init` and the configuration first, and stop any foreground instance or o
 |---|---|---|
 | macOS | `launchctl kickstart -k gui/$(id -u)/local.magpie-link` | Log in `~/Library/Logs/magpie-link.log`. To remove: `launchctl bootout gui/$(id -u)/local.magpie-link`, then delete `~/Library/LaunchAgents/local.magpie-link.plist` and `~/.local/bin/magpie-link` |
 | Linux | `systemctl --user restart magpie-link` | `journalctl --user -u magpie-link`. To remove: `systemctl --user disable --now magpie-link`, delete `magpie-link.service` from the user unit folder and `~/.local/bin/magpie-link`, then `systemctl --user daemon-reload` |
-| Windows | Run the `MagpieLink` task in Task Scheduler | Log in `%LocalAppData%\MagpieLink\forward.log`. To remove: end and delete the task, then delete the program in `%LocalAppData%\MagpieLink` |
+| Windows | Run `ml-reconnect` or start the `MagpieLink` task in Task Scheduler | Log in `%LocalAppData%\MagpieLink\forward.log`. To remove: end and delete the `MagpieLink` and `MagpieLinkTray` tasks, then delete the program in `%LocalAppData%\MagpieLink` |
 
 To upgrade, run the install script of the new package again. Your configuration is stored separately and is kept. If Windows reports that the file is in use, end the task in Task Scheduler and try again.
+
+On Windows, `install.cmd -CommandsOnly` installs the command shortcuts without setting up credentials or starting the scheduled tasks. The shortcuts are installed in `WindowsPowerShell\Modules\MagpieLinkLauncher` under your Documents folder. Remove that directory, its user PATH entry, and the Magpie Link import from both PowerShell profiles to uninstall the shortcuts.
 
 ## How the tunnel stays up
 
@@ -113,11 +115,14 @@ Install Claude Code so that `claude` works in your terminal, then run this in th
 ~/.local/bin/magpie-link claude
 ```
 
-Windows PowerShell:
+On Windows, double-click `install.cmd` and open a new terminal in your project, including the integrated terminal in VS Code. Use the installed commands:
 
 ```powershell
-& "$env:LOCALAPPDATA\MagpieLink\magpie-link.exe" claude
+ml
+ml-reconnect
 ```
+
+`ml-reconnect` requests a fresh SSH session. When the panel is already running, check the connection with `magpie-link status`, then use `ml` to start Claude Code.
 
 Arguments after `claude` are passed on, and the exit code is Claude Code's own. Other clients that speak the Anthropic API use the base URL `http://127.0.0.1:13425`; clients that speak the OpenAI-compatible API usually need `/v1` appended. Adjust the port to your `local_port`. `magpie-link env` prints these as environment variables, so `eval "$(magpie-link env)"` prepares the current shell (`magpie-link env | Invoke-Expression` in PowerShell).
 

@@ -29,7 +29,7 @@ func usageText() string {
   tray       show a tray icon for the running instance
   status     check the tunnel, the gateway and the remaining quota
   disconnect close SSH and keep the panel available
-  reconnect  make the running instance reconnect SSH now
+  reconnect  reconnect SSH now, starting the local instance if needed
   password   update the SSH password
   token      update the gateway token
   env        print the environment variables that point other tools at the tunnel
@@ -46,7 +46,7 @@ Messages are English by default. Set "language": "zh" in the configuration or MA
   tray       为正在运行的实例显示托盘图标
   status     检查隧道、网关和剩余额度
   disconnect 关闭 SSH 并保留网页面板
-  reconnect  让正在运行的实例立即重连 SSH
+  reconnect  立即重连 SSH，必要时启动本地实例
   password   更新 SSH 密码
   token      更新网关 token
   env        打印让其他工具指向隧道的环境变量
@@ -189,7 +189,7 @@ func run() error {
 	}
 	switch command {
 	case "run":
-		return p.serve(false)
+		return p.serve(false, false)
 	case "status":
 		return p.status()
 	case "tray":
@@ -199,7 +199,7 @@ func run() error {
 			fmt.Println(p.panelURL())
 			return openBrowser(p.panelURL())
 		}
-		e := p.serve(true)
+		e := p.serve(true, false)
 		if !errors.Is(e, errBusy) {
 			return e
 		}
@@ -214,13 +214,15 @@ func run() error {
 			return errors.New(tr("the background instance did not come up in time; check its log", "后台实例没有及时就绪，请查看它的日志"))
 		}
 		return nil
-	case "disconnect", "reconnect":
+	case "disconnect":
 		if e := p.requestControl(command); e != nil {
 			return e
 		}
-		if command == "disconnect" {
-			fmt.Println(tr("Disconnected. Panel: ", "已断开。面板：") + p.panelURL())
-			return nil
+		fmt.Println(tr("Disconnected. Panel: ", "已断开。面板：") + p.panelURL())
+		return nil
+	case "reconnect":
+		if e := p.reconnect(path); e != nil {
+			return e
 		}
 		fmt.Println(tr("Reconnect requested. Check the result with status.", "已请求重连，可用 status 查看结果。"))
 		return nil
@@ -258,7 +260,7 @@ func run() error {
 			return e
 		}
 		if e := p.health(token); e != nil {
-			return fmt.Errorf(tr("start the tunnel first: %w", "请先启动代理：%w"), e)
+			return fmt.Errorf(tr("run magpie-link reconnect to restore the tunnel: %w", "请运行 magpie-link reconnect 恢复隧道：%w"), e)
 		}
 		cmd := exec.Command("claude", args[1:]...)
 		cmd.Stdin = os.Stdin
@@ -292,7 +294,8 @@ func run() error {
 		}
 		defer f.Close()
 		log.SetOutput(f)
-		if e := p.serve(false); e != nil {
+		idle := len(args) > 1 && args[1] == "--idle"
+		if e := p.serve(false, idle); e != nil {
 			log.Print(e)
 			return e
 		}
@@ -315,7 +318,31 @@ func (p Profile) requestControl(command string) error {
 	return nil
 }
 
-func (p Profile) serve(open bool) error {
+func (p Profile) reconnect(path string) error {
+	err := p.requestControl("reconnect")
+	var networkErr *net.OpError
+	if !errors.As(err, &networkErr) || networkErr.Op != "dial" {
+		return err
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	// Wait for the control request before attempting SSH, even with no disconnect marker.
+	cmd := exec.Command(exe, "background", "--idle")
+	cmd.Env = append(os.Environ(), "MAGPIE_LINK_CONFIG="+path)
+	cmd.SysProcAttr = backgroundProcessAttrs()
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf(tr("could not start the local instance: %w", "无法启动本地实例：%w"), err)
+	}
+	_ = cmd.Process.Release()
+	if !p.waitPanel(10 * time.Second) {
+		return errors.New(tr("the local instance did not start its panel; check forward.log and the configured ports", "本地实例未能启动面板，请检查 forward.log 和配置的端口"))
+	}
+	return p.requestControl("reconnect")
+}
+
+func (p Profile) serve(open, idle bool) error {
 	local := loopback(p.LocalPort)
 	listener, e := net.Listen("tcp4", local)
 	if e != nil {
@@ -351,12 +378,17 @@ func (p Profile) serve(open bool) error {
 		}
 		return t.supervise(session, link.connect, time.Second)
 	}}
-	if e := control.restore(); e != nil {
+	if idle {
+		control.offline()
+	} else if e := control.restore(); e != nil {
 		return e
 	}
 	defer func() { control.mu.Lock(); defer control.mu.Unlock(); control.stop() }()
 	// 面板是附加功能：端口被占用时只提示，不影响转发。
 	if l, e := net.Listen("tcp4", loopback(p.panelPort())); e != nil {
+		if idle {
+			return fmt.Errorf(tr("cannot start the panel for reconnect: %w", "无法启动用于重连的面板：%w"), e)
+		}
 		log.Printf(tr("The panel did not start: %v", "图形面板未启动：%v"), e)
 	} else {
 		go (&panel{p: p, t: t, started: time.Now(), hops: hops, control: control.set}).serve(ctx, l)

@@ -1,6 +1,6 @@
 # 客户端指南
 
-点击面板「断开连接」或执行 `magpie-link disconnect` 会关闭 SSH 及正在转发的会话。网页面板仍可访问；点击「连接」或执行 `magpie-link reconnect` 即可恢复。每份配置独立记住断开状态，重启后仍然有效。
+点击面板「断开连接」或执行 `magpie-link disconnect` 会关闭 SSH 及正在转发的会话。网页面板仍可访问，点击「连接」或执行 `magpie-link reconnect` 即可恢复。如果本地实例已经退出，`reconnect` 会先在后台启动它。每份配置独立记住断开状态，直到你主动重连。
 
 [English](../client.md) · **简体中文**
 
@@ -75,7 +75,7 @@
 
 额度和用量来自 Magpie 的 `/v1/magpie/quotas` 和 `/v1/magpie/usage` 接口。换成其他网关时，面板仍然显示隧道状态、连接路径和模型列表（`/v1/models`）。语言切换在右上角；明暗主题跟随系统外观。
 
-面板只监听 `127.0.0.1`，拒绝不是以该地址访问的请求，也不会返回密码、token 或指纹。终端里用 `magpie-link status` 能看到同样的信息，`magpie-link reconnect` 等同于点击重连按钮。
+面板只监听 `127.0.0.1`，拒绝不是以该地址访问的请求，也不会返回密码、token 或指纹。终端里用 `magpie-link status` 能看到同样的信息。
 
 ## 托盘图标和系统通知
 
@@ -93,9 +93,11 @@ macOS 的托盘图标包含在发布包和 Homebrew 构建里；用 `CGO_ENABLED
 |---|---|---|
 | macOS | `launchctl kickstart -k gui/$(id -u)/local.magpie-link` | 日志在 `~/Library/Logs/magpie-link.log`。卸载：先执行 `launchctl bootout gui/$(id -u)/local.magpie-link`，再删除 `~/Library/LaunchAgents/local.magpie-link.plist` 和 `~/.local/bin/magpie-link` |
 | Linux | `systemctl --user restart magpie-link` | `journalctl --user -u magpie-link`。卸载：先 `systemctl --user disable --now magpie-link`，删除用户服务目录里的 `magpie-link.service` 和 `~/.local/bin/magpie-link`，再执行 `systemctl --user daemon-reload` |
-| Windows | 在任务计划程序运行 `MagpieLink` | 日志在 `%LocalAppData%\MagpieLink\forward.log`。卸载：结束并删除该计划任务，再删除 `%LocalAppData%\MagpieLink` 中的程序 |
+| Windows | 运行 `ml-reconnect` 或在任务计划程序启动 `MagpieLink` | 日志在 `%LocalAppData%\MagpieLink\forward.log`。卸载时结束并删除 `MagpieLink` 和 `MagpieLinkTray` 两个任务，再删除 `%LocalAppData%\MagpieLink` 中的程序 |
 
 升级时用新版安装包重新执行安装脚本。个人配置单独保存，不受影响。Windows 如果提示文件正在使用，请在任务计划程序结束该任务后重试。
+
+Windows 也可以运行 `install.cmd -CommandsOnly` 单独安装快捷命令。快捷命令位于「文档」文件夹下的 `WindowsPowerShell\Modules\MagpieLinkLauncher`。如需卸载，移除该目录、对应的用户 PATH 项，以及两版 PowerShell 配置文件中的 Magpie Link 导入语句。
 
 ## 隧道如何保持在线
 
@@ -113,11 +115,14 @@ macOS 的托盘图标包含在发布包和 Homebrew 构建里；用 `CGO_ENABLED
 ~/.local/bin/magpie-link claude
 ```
 
-Windows PowerShell：
+Windows 上双击 `install.cmd` 后，在项目目录打开一个新终端，也可以使用 VS Code 的集成终端：
 
 ```powershell
-& "$env:LOCALAPPDATA\MagpieLink\magpie-link.exe" claude
+ml
+ml-reconnect
 ```
+
+断线时运行 `ml-reconnect` 发起重连。用 `magpie-link status` 检查连接情况，再运行 `ml` 启动 Claude Code。
 
 `claude` 之后的参数会原样传递，退出码就是 Claude Code 自己的退出码。其他支持 Anthropic 接口的客户端，基础地址填 `http://127.0.0.1:13425`；支持 OpenAI 兼容接口的通常要加 `/v1`。端口按实际的 `local_port` 调整。`magpie-link env` 会把这些打印成环境变量，`eval "$(magpie-link env)"` 即可为当前终端设置好（PowerShell 用 `magpie-link env | Invoke-Expression`）。
 

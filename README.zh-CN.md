@@ -50,7 +50,7 @@
    /path/to/magpie-link claude
    ```
 
-想让隧道登录后自动启动，运行 `sh install.sh`（macOS / Linux）或双击 `install.cmd`（Windows）。详见[客户端指南](docs/zh-CN/client.md)。
+想让隧道登录后自动启动，运行 `sh install.sh`（macOS / Linux）或双击 `install.cmd`（Windows）。Windows 安装完成后，在新终端输入 `ml` 启动 Claude Code，或输入 `ml-reconnect` 恢复隧道。详见[客户端指南](docs/zh-CN/client.md)。
 
 ## 命令
 
@@ -62,7 +62,7 @@
 | `ui` | 在浏览器打开面板；隧道没运行时先启动 |
 | `tray` | 为正在运行的实例显示托盘图标：状态、打开面板、重连 |
 | `status` | 输出隧道状态、网关检查结果和剩余额度 |
-| `reconnect` | 让正在运行的实例立即重新建立 SSH 会话 |
+| `reconnect` | 立即重新建立 SSH 会话，必要时启动本地实例 |
 | `password` / `token` | 更新已保存的凭据 |
 | `env` | 打印让 Anthropic / OpenAI 兼容工具指向隧道的环境变量 |
 | `claude [参数...]` | 在当前目录启动指向隧道的 Claude Code |

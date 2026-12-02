@@ -50,7 +50,7 @@ Use an LLM gateway that runs on your own server from any computer, through one S
    /path/to/magpie-link claude
    ```
 
-To start the tunnel at every login, run `sh install.sh` (macOS / Linux) or double-click `install.cmd` (Windows). Details are in the [Client guide](docs/client.md).
+To start the tunnel at every login, run `sh install.sh` (macOS / Linux) or double-click `install.cmd` (Windows). On Windows, open a new terminal after installation and use `ml` to start Claude Code or `ml-reconnect` to restore the tunnel. Details are in the [Client guide](docs/client.md).
 
 ## Commands
 
@@ -62,7 +62,7 @@ To start the tunnel at every login, run `sh install.sh` (macOS / Linux) or doubl
 | `ui` | Open the panel in a browser; starts the tunnel first if it is not running |
 | `tray` | Show a tray icon for the running instance: state, open the panel, reconnect |
 | `status` | Print the tunnel state, the gateway check and the remaining quota |
-| `reconnect` | Make the running instance open a new SSH session now |
+| `reconnect` | Open a new SSH session now, starting the local instance if needed |
 | `password` / `token` | Replace a stored credential |
 | `env` | Print the environment variables that point Anthropic- and OpenAI-compatible tools at the tunnel |
 | `claude [args...]` | Start Claude Code in the current folder, pointed at the tunnel |

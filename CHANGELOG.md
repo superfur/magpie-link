@@ -1,5 +1,12 @@
 # Changelog · 更新日志
 
+## 1.0.2 — 2026-12-02
+
+- `magpie-link reconnect` now starts a local instance in the background when the previous instance is gone.
+  本地实例已退出时，`magpie-link reconnect` 会启动后台实例并重新建立 SSH 连接。
+- The Windows installer adds `ml` to start Claude Code and `ml-reconnect` to restore SSH, including from VS Code's PowerShell terminal.
+  Windows 安装程序添加 `ml` 和 `ml-reconnect`，可在 VS Code 的 PowerShell 终端启动 Claude Code 或恢复 SSH 连接。
+
 ## 1.0.1 — 2026-12-02
 
 - Disconnect SSH from the panel or with `magpie-link disconnect`. The local panel stays available. Reconnect explicitly to resume, including after restarting the app.
