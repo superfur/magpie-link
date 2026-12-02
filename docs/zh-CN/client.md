@@ -1,5 +1,7 @@
 # 客户端指南
 
+点击面板「断开连接」或执行 `magpie-link disconnect` 会关闭 SSH 及正在转发的会话。网页面板仍可访问；点击「连接」或执行 `magpie-link reconnect` 即可恢复。每份配置独立记住断开状态，重启后仍然有效。
+
 [English](../client.md) · **简体中文**
 
 ## 配置位置和凭据

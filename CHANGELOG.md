@@ -1,5 +1,10 @@
 # Changelog · 更新日志
 
+## 1.0.1 — 2026-12-02
+
+- Disconnect SSH from the panel or with `magpie-link disconnect`. The local panel stays available. Reconnect explicitly to resume, including after restarting the app.
+- 网页面板和命令行均支持主动断开。断开后面板仍可访问，重启后也保持断开，点击「连接」即可恢复。
+
 ## 1.0.0 — 2026-11-28
 
 Existing configurations keep working unchanged. · 现有配置无需修改即可继续使用。

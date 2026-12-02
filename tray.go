@@ -49,15 +49,16 @@ func trayIcon(c color.NRGBA) []byte {
 // runTray 是面板接口的一个小客户端：隧道在别的进程里运行，托盘出问题不会影响转发。
 func runTray(p Profile) error {
 	icons := map[string][]byte{
-		phaseConnected:  trayIcon(color.NRGBA{10, 172, 35, 255}),
-		phaseConnecting: trayIcon(color.NRGBA{251, 179, 21, 255}),
-		phaseWaiting:    trayIcon(color.NRGBA{251, 179, 21, 255}),
-		phaseStopped:    trayIcon(color.NRGBA{220, 60, 61, 255}),
-		"":              trayIcon(color.NRGBA{139, 142, 148, 255}),
+		phaseConnected:    trayIcon(color.NRGBA{10, 172, 35, 255}),
+		phaseConnecting:   trayIcon(color.NRGBA{251, 179, 21, 255}),
+		phaseWaiting:      trayIcon(color.NRGBA{251, 179, 21, 255}),
+		phaseDisconnected: trayIcon(color.NRGBA{139, 142, 148, 255}),
+		phaseStopped:      trayIcon(color.NRGBA{220, 60, 61, 255}),
+		"":                trayIcon(color.NRGBA{139, 142, 148, 255}),
 	}
 	names := map[string]string{
 		phaseConnected: tr("Connected", "已连接"), phaseConnecting: tr("Connecting", "连接中"),
-		phaseWaiting: tr("Retrying", "等待重试"), phaseStopped: tr("Stopped", "已停止"), "": tr("Not running", "未运行"),
+		phaseDisconnected: tr("Disconnected", "已断开"), phaseWaiting: tr("Retrying", "等待重试"), phaseStopped: tr("Stopped", "已停止"), "": tr("Not running", "未运行"),
 	}
 	detachConsole()
 	systray.Run(func() {
@@ -95,7 +96,7 @@ func runTray(p Profile) error {
 				case <-open.ClickedCh:
 					openBrowser(p.panelURL())
 				case <-again.ClickedCh:
-					p.requestReconnect()
+					p.requestControl("reconnect")
 				case <-quit.ClickedCh:
 					systray.Quit()
 					return

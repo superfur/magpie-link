@@ -21,6 +21,7 @@ var page []byte
 
 // panel 是只监听本机回环地址的图形面板：展示隧道状态、网关额度，并接受重连请求。
 type panel struct {
+	control func(bool) error
 	p       Profile
 	t       *tunnel
 	started time.Time
@@ -179,11 +180,11 @@ func (g *panel) gateway(ctx context.Context) *gatewayView {
 	g.mu.Lock()
 	cached := g.cached
 	g.mu.Unlock()
-	if cached != nil && time.Since(cached.CheckedAt) < 5*time.Second {
-		return cached
-	}
 	if g.t.snapshot().Phase != phaseConnected {
 		return &gatewayView{CheckedAt: time.Now(), Error: tr("The tunnel is down, the gateway cannot be reached", "隧道未连接，暂时读不到网关")}
+	}
+	if cached != nil && time.Since(cached.CheckedAt) < 5*time.Second {
+		return cached
 	}
 	token := ""
 	if g.p.GatewayRequiresToken {
@@ -225,13 +226,18 @@ func (g *panel) handler() http.Handler {
 		})
 	})
 	mux.HandleFunc("GET /api/gateway", func(w http.ResponseWriter, r *http.Request) { reply(w, g.gateway(r.Context())) })
-	mux.HandleFunc("POST /api/reconnect", func(w http.ResponseWriter, r *http.Request) {
-		g.t.reconnect() // 先重连：读取网关的请求可能正卡在失效的会话上
-		g.mu.Lock()
-		g.cached = nil
-		g.mu.Unlock()
-		w.WriteHeader(http.StatusNoContent)
-	})
+	for command, online := range map[string]bool{"reconnect": true, "disconnect": false} {
+		mux.HandleFunc("POST /api/"+command, func(w http.ResponseWriter, r *http.Request) {
+			if err := g.control(online); err != nil {
+				http.Error(w, err.Error(), 500)
+				return
+			}
+			g.mu.Lock()
+			g.cached = nil
+			g.mu.Unlock()
+			w.WriteHeader(http.StatusNoContent)
+		})
+	}
 	local := loopback(g.p.panelPort())
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// 只接受直接访问本机地址的请求：挡住 DNS 重绑定和其他网页的跨站调用。

@@ -56,7 +56,7 @@ func TestGatewaySummary(t *testing.T) {
 func TestPanelAccessControl(t *testing.T) {
 	p := Profile{LocalPort: 13425, Address: "ssh.example.org:22", User: "demo"}
 	tun := newTunnel()
-	h := (&panel{p: p, t: tun, started: time.Now()}).handler()
+	h := (&panel{p: p, t: tun, control: func(bool) error { tun.reconnect(); return nil }, started: time.Now()}).handler()
 	host := loopback(p.panelPort())
 	call := func(method, path, hostHeader string, headers ...string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, path, nil)

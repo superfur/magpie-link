@@ -419,7 +419,9 @@ func (r route) connect(ctx context.Context) (*ssh.Client, func(), error) {
 		}
 		// 经跳板机的连接不支持 SetDeadline，握手超时统一用定时关闭实现。
 		timer := time.AfterFunc(25*time.Second, func() { conn.Close() })
+		stopCancel := context.AfterFunc(ctx, func() { conn.Close() })
 		c, ch, rq, e := ssh.NewClientConn(conn, h.address, cfg)
+		stopCancel()
 		expired := !timer.Stop()
 		if keyring != nil {
 			keyring.Close()

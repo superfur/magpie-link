@@ -28,6 +28,7 @@ func usageText() string {
   ui         open the panel in a browser (starts forwarding if needed)
   tray       show a tray icon for the running instance
   status     check the tunnel, the gateway and the remaining quota
+  disconnect close SSH and keep the panel available
   reconnect  make the running instance reconnect SSH now
   password   update the SSH password
   token      update the gateway token
@@ -44,6 +45,7 @@ Messages are English by default. Set "language": "zh" in the configuration or MA
   ui         在浏览器打开图形面板（未启动时先启动）
   tray       为正在运行的实例显示托盘图标
   status     检查隧道、网关和剩余额度
+  disconnect 关闭 SSH 并保留网页面板
   reconnect  让正在运行的实例立即重连 SSH
   password   更新 SSH 密码
   token      更新网关 token
@@ -95,8 +97,12 @@ func (p Profile) status() error {
 	state := p.panelState()
 	hasPanel := state != nil
 	if hasPanel {
-		names := map[string]string{phaseConnected: tr("connected", "已连接"), phaseConnecting: tr("connecting", "连接中"), phaseWaiting: tr("waiting to retry", "等待重试"), phaseStopped: tr("stopped", "已停止")}
+		names := map[string]string{phaseDisconnected: tr("disconnected", "已断开"), phaseConnected: tr("connected", "已连接"), phaseConnecting: tr("connecting", "连接中"), phaseWaiting: tr("waiting to retry", "等待重试"), phaseStopped: tr("stopped", "已停止")}
 		fmt.Printf(tr("Tunnel %s for %s; %d sessions, %d drops.\n", "隧道%s %s，累计连接 %d 次、中断 %d 次。\n"), names[state.Phase], time.Since(state.Since).Round(time.Second), state.Connects, state.Drops)
+		if state.Phase == phaseDisconnected {
+			fmt.Println(tr("Panel: ", "图形面板：") + p.panelURL())
+			return nil
+		}
 		if state.LastError != "" {
 			fmt.Println(tr("Last problem: ", "最近一次问题：") + state.LastError)
 		}
@@ -208,9 +214,13 @@ func run() error {
 			return errors.New(tr("the background instance did not come up in time; check its log", "后台实例没有及时就绪，请查看它的日志"))
 		}
 		return nil
-	case "reconnect":
-		if e := p.requestReconnect(); e != nil {
+	case "disconnect", "reconnect":
+		if e := p.requestControl(command); e != nil {
 			return e
+		}
+		if command == "disconnect" {
+			fmt.Println(tr("Disconnected. Panel: ", "已断开。面板：") + p.panelURL())
+			return nil
 		}
 		fmt.Println(tr("Reconnect requested. Check the result with status.", "已请求重连，可用 status 查看结果。"))
 		return nil
@@ -291,8 +301,8 @@ func run() error {
 	return errors.New(tr("unknown command\n", "未知命令。\n") + usageText())
 }
 
-func (p Profile) requestReconnect() error {
-	req, _ := http.NewRequest("POST", p.panelURL()+"api/reconnect", nil)
+func (p Profile) requestControl(command string) error {
+	req, _ := http.NewRequest("POST", p.panelURL()+"api/"+command, nil)
 	req.Header.Set("X-Magpie-Link", "1")
 	res, e := (&http.Client{Transport: &http.Transport{Proxy: nil}, Timeout: 5 * time.Second}).Do(req)
 	if e != nil {
@@ -300,7 +310,7 @@ func (p Profile) requestReconnect() error {
 	}
 	res.Body.Close()
 	if res.StatusCode != http.StatusNoContent {
-		return fmt.Errorf(tr("the reconnect request was refused (HTTP %d)", "重连请求被拒绝（HTTP %d）"), res.StatusCode)
+		return fmt.Errorf(tr("the connection request was refused (HTTP %d)", "操作被拒绝（HTTP %d）"), res.StatusCode)
 	}
 	return nil
 }
@@ -312,10 +322,6 @@ func (p Profile) serve(open bool) error {
 		return busy{fmt.Errorf(tr("cannot listen on %s; another tunnel may be using it. Check with status: %w", "监听 %s 失败，可能已有隧道在使用它。可运行 status 检查：%w"), local, e)}
 	}
 	defer listener.Close()
-	link, e := p.route(secrets{prompt: true})
-	if e != nil {
-		return e
-	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	t := newTunnel()
@@ -330,14 +336,30 @@ func (p Profile) serve(open bool) error {
 		t.notify = notify
 	}
 	var hops []string
-	for _, h := range link {
+	path, e := configPath()
+	if e != nil {
+		return e
+	}
+	routePath, _ := p.path()
+	for _, h := range routePath {
 		hops = append(hops, h.address)
 	}
+	control := &connection{ctx: ctx, t: t, marker: path + ".disconnected", run: func(session context.Context) error {
+		link, e := p.route(secrets{prompt: true})
+		if e != nil {
+			return e
+		}
+		return t.supervise(session, link.connect, time.Second)
+	}}
+	if e := control.restore(); e != nil {
+		return e
+	}
+	defer func() { control.mu.Lock(); defer control.mu.Unlock(); control.stop() }()
 	// 面板是附加功能：端口被占用时只提示，不影响转发。
 	if l, e := net.Listen("tcp4", loopback(p.panelPort())); e != nil {
 		log.Printf(tr("The panel did not start: %v", "图形面板未启动：%v"), e)
 	} else {
-		go (&panel{p: p, t: t, started: time.Now(), hops: hops}).serve(ctx, l)
+		go (&panel{p: p, t: t, started: time.Now(), hops: hops, control: control.set}).serve(ctx, l)
 		log.Print(tr("Panel: ", "图形面板：") + p.panelURL())
 		if open {
 			openBrowser(p.panelURL())
@@ -369,7 +391,8 @@ func (p Profile) serve(open bool) error {
 		defer l.Close()
 		go accept(l, f.Remote)
 	}
-	return t.supervise(ctx, link.connect, time.Second)
+	<-ctx.Done()
+	return nil
 }
 
 func main() {

@@ -15,12 +15,13 @@ import (
 )
 
 const (
-	phaseConnecting = "connecting" // 正在握手
-	phaseConnected  = "connected"  // 可转发
-	phaseWaiting    = "waiting"    // 等待自动重试
-	phaseStopped    = "stopped"    // 需要人工处理后重连
-	manualReconnect = "manual"
-	maxEvents       = 200
+	phaseConnecting   = "connecting" // 正在握手
+	phaseConnected    = "connected"  // 可转发
+	phaseWaiting      = "waiting"    // 等待自动重试
+	phaseDisconnected = "disconnected"
+	phaseStopped      = "stopped" // 需要人工处理后重连
+	manualReconnect   = "manual"
+	maxEvents         = 200
 )
 
 type event struct {
@@ -263,7 +264,7 @@ func (t *tunnel) client(wait time.Duration) *ssh.Client {
 		t.mu.Lock()
 		phase := t.state.Phase
 		t.mu.Unlock()
-		if phase == phaseStopped || phase == "" || !time.Now().Before(deadline) {
+		if phase == phaseDisconnected || phase == phaseStopped || phase == "" || !time.Now().Before(deadline) {
 			return nil
 		}
 		time.Sleep(50 * time.Millisecond)

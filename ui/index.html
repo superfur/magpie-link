@@ -147,6 +147,7 @@ footer { margin-top: 22px; font-size: 12px; color: var(--ink-3); text-align: cen
       <div class="link">
         <div class="state"><i class="dot"></i><div><b id="phase"></b><span id="since"></span></div></div>
         <div class="route" id="route"></div>
+        <button id="disconnect" data-t="disconnect" type="button"></button>
         <button class="primary" id="reconnect" type="button">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg>
           <span data-t="reconnect"></span>
@@ -169,7 +170,7 @@ footer { margin-top: 22px; font-size: 12px; color: var(--ink-3); text-align: cen
 "use strict";
 const T = {
   en: {
-    tagline: "SSH tunnel to your LLM gateway", reconnect: "Reconnect", reconnecting: "Reconnecting…",
+    tagline: "SSH tunnel to your LLM gateway", disconnect:"Disconnect", disconnected:"Disconnected", connect:"Connect", reconnect: "Reconnect", reconnecting: "Reconnecting…",
     quota: "Remaining quota", usage: "Usage", last30: "last 30 days", recent: "Recent requests", connect: "Use it",
     models: "Models", events: "Tunnel events", footer: "This panel only listens on 127.0.0.1 and is served by the magpie-link process itself.",
     connected: "Connected", connecting: "Connecting", waiting: "Retrying", stopped: "Stopped", offline: "Panel offline",
@@ -185,7 +186,7 @@ const T = {
     inUse: n => n + " available", noEvents: "No events yet.", updated: t => "updated " + t, day: (l, c, n) => l + " · $" + c + " · " + n + " requests",
   },
   zh: {
-    tagline: "通往远端大模型网关的 SSH 隧道", reconnect: "重连", reconnecting: "正在重连…",
+    tagline: "通往远端大模型网关的 SSH 隧道", disconnect:"断开连接", disconnected:"已断开", connect:"连接", reconnect: "重连", reconnecting: "正在重连…",
     quota: "剩余额度", usage: "用量", last30: "最近 30 天", recent: "最近请求", connect: "开始使用",
     models: "模型", events: "隧道事件", footer: "面板只监听 127.0.0.1，由 magpie-link 进程自身提供。",
     connected: "已连接", connecting: "连接中", waiting: "等待重试", stopped: "已停止", offline: "面板离线",
@@ -238,8 +239,9 @@ function renderLink() {
   const now = Date.now();
   $("since").textContent = !tun || phase === "offline" ? "" : phase === "waiting" && tun.retry_at ? t("retryIn", span(new Date(tun.retry_at) - now)) : t("for", span(now - new Date(tun.since)));
   const btn = $("reconnect");
+  $("disconnect").disabled = !tun || offline || phase==="disconnected";
   btn.disabled = !tun || phase === "offline" || busy; btn.classList.toggle("busy", busy);
-  btn.querySelector("span").textContent = busy ? t("reconnecting") : t("reconnect");
+  btn.querySelector("span").textContent = busy ? t("reconnecting") : t(phase==="disconnected"?"connect":"reconnect");
   const alerts = [];
   if (phase === "offline") alerts.push(["alert", t("offlineHint")]);
   else if (tun && tun.last_error) alerts.push(["alert" + (phase === "connected" ? " warn" : ""), (phase === "connected" ? t("lastIssue") : "") + tun.last_error]);
@@ -340,16 +342,21 @@ async function pollState() {
     state = await r.json(); offline = false;
     if (!chosen && T[state.language]) { lang = state.language; chosen = true; } // 没选过语言时跟随程序的语言设置
     const phase = state.tunnel.phase;
+    if(phase==="disconnected"){gateway=null;}
     if (busy && (phase === "stopped" || (phase === "connected" && state.tunnel.connects > busyFrom))) busy = false;
     if (phase === "connected" && lastPhase !== "connected") pollGateway();
     lastPhase = phase;
   } catch { offline = true; lastPhase = ""; gateway = null; busy = false; render(true); return; }
-  render(false);
+  render(lastPhase==="disconnected");
 }
 async function pollGateway() {
   try { const r = await fetch("api/gateway"); if (!r.ok) throw 0; gateway = await r.json(); } catch { gateway = null; }
   render(true);
 }
+$("disconnect").addEventListener("click", async () => {
+  try { const r=await fetch("api/disconnect",{method:"POST",headers:{"X-Magpie-Link":"1"}}); if(!r.ok)throw Error(await r.text()); busy=false; } catch(e){window.alert(e.message);}
+  await pollState();
+});
 $("reconnect").addEventListener("click", async () => {
   busy = true; busyFrom = state ? state.tunnel.connects : 0; lastPhase = ""; render(false);
   try { await fetch("api/reconnect", { method: "POST", headers: { "X-Magpie-Link": "1" } }); } catch {}

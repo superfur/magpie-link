@@ -1,5 +1,7 @@
 # Client guide
 
+Use `magpie-link disconnect` or **Disconnect** in the panel to close SSH and all forwarded sessions. The local panel stays available. Use **Connect** or `magpie-link reconnect` to resume. Manual disconnect persists per profile across restarts.
+
 **English** · [简体中文](zh-CN/client.md)
 
 ## Configuration and credentials
