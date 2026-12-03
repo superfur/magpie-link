@@ -10,6 +10,10 @@ class MagpieLink < Formula
 
   def install
     system "go", "build", *std_go_args(ldflags: "-s -w")
+    # The same short commands the install scripts provide on every system.
+    (bin/"ml").write "#!/bin/sh\nexec \"#{opt_bin}/magpie-link\" claude \"$@\"\n"
+    (bin/"ml-reconnect").write "#!/bin/sh\nexec \"#{opt_bin}/magpie-link\" reconnect\n"
+    chmod 0755, [bin/"ml", bin/"ml-reconnect"]
   end
 
   service do

@@ -1,6 +1,37 @@
-param([switch]$CommandsOnly)
+param([switch]$CommandsOnly, [switch]$Gui)
 
 $ErrorActionPreference = 'Stop'
+
+# The GUI package also installs CC GUI (https://github.com/zhukunpenglinyutong/desktop-cc-gui), pinned to the release this version was tested with.
+function Install-CcGui($magpie) {
+    $version = '1.2.7'
+    $hash = 'C9647D6AE71CDD01D8AF43017B701F9C0F3B6B761CEA11300C7DD8AE51B74C52'
+    $app = Join-Path $env:LOCALAPPDATA 'CC GUI\ccgui-next.exe'
+    if (-not (Test-Path -LiteralPath $app)) {
+        $setup = Join-Path ([IO.Path]::GetTempPath()) "CC.GUI_${version}_x64-setup.exe"
+        Write-Host "Downloading CC GUI $version ..."
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/zhukunpenglinyutong/desktop-cc-gui/releases/download/v$version/CC.GUI_${version}_x64-setup.exe" -OutFile $setup
+        try {
+            if ((Get-FileHash -Algorithm SHA256 -LiteralPath $setup).Hash -ne $hash) { throw 'The CC GUI download does not match its checksum; nothing was installed.' }
+            Start-Process -FilePath $setup -ArgumentList '/S' -Wait
+        } finally { Remove-Item -Force -LiteralPath $setup -ErrorAction SilentlyContinue }
+        if (-not (Test-Path -LiteralPath $app)) { throw 'CC GUI did not install. Install it by hand, then run: magpie-link ccgui' }
+    }
+    # CC GUI creates its data folder on first start; the channel is written there.
+    $data = Join-Path $env:USERPROFILE '.ccgui-next'
+    if (-not (Test-Path -LiteralPath $data)) {
+        Start-Process -FilePath $app
+        for ($i = 0; $i -lt 30 -and -not (Test-Path -LiteralPath $data); $i++) { Start-Sleep -Seconds 1 }
+    }
+    & $magpie ccgui
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning 'CC GUI is installed, but the Magpie Link channel was not added. See the message above.'
+        return
+    }
+    if (-not (Get-Process -Name 'ccgui-next' -ErrorAction SilentlyContinue)) { Start-Process -FilePath $app }
+    Write-Host 'CC GUI is ready: pick a project folder and chat. Restart CC GUI if the Magpie Link channel does not show up.'
+}
 $source = Join-Path $PSScriptRoot 'magpie-link.exe'
 $documents = [Environment]::GetFolderPath('MyDocuments')
 if (-not $documents) { throw 'The Windows Documents folder is unavailable.' }
@@ -86,3 +117,4 @@ if ($LASTEXITCODE -ne 0) {
 } else {
     Write-Host "Installed and started. Open the panel with: & '$exe' ui"
 }
+if ($Gui) { Install-CcGui $exe }

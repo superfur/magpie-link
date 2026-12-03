@@ -23,6 +23,7 @@
 | `panel_port` | 可选。图形面板端口，省略时为 `local_port + 1` |
 | `language` | 可选。`en`（默认）或 `zh`，决定命令行输出和隧道事件的语言 |
 | `notifications` | 可选。填 `false` 关闭"隧道长时间中断 / 恢复"的系统通知 |
+| `ccgui` | 可选。填 `false` 后不再维护 CC GUI 里的渠道。见[配合 CC GUI 使用](#配合-cc-gui-使用) |
 
 `setup` 交互式录入登录所需的凭据：SSH 密码（每台跳板机各一个）或加密私钥的口令，配置要求时再录入网关 token。它们保存在 macOS 钥匙串、Windows 凭据管理器或 Linux Secret Service，按 SSH 地址、账号和指纹隔离。换电脑需要重新录入。`password` 和 `token` 分别更新对应凭据。Linux 桌面需要已解锁的 Secret Service；密码库不可用时，前台 `run` 可以把 SSH 密码留在内存里直到退出。
 
@@ -91,8 +92,8 @@ macOS 的托盘图标包含在发布包和 Homebrew 构建里；用 `CGO_ENABLED
 
 | 系统 | 检查或重启 | 日志与卸载 |
 |---|---|---|
-| macOS | `launchctl kickstart -k gui/$(id -u)/local.magpie-link` | 日志在 `~/Library/Logs/magpie-link.log`。卸载：先执行 `launchctl bootout gui/$(id -u)/local.magpie-link`，再删除 `~/Library/LaunchAgents/local.magpie-link.plist` 和 `~/.local/bin/magpie-link` |
-| Linux | `systemctl --user restart magpie-link` | `journalctl --user -u magpie-link`。卸载：先 `systemctl --user disable --now magpie-link`，删除用户服务目录里的 `magpie-link.service` 和 `~/.local/bin/magpie-link`，再执行 `systemctl --user daemon-reload` |
+| macOS | `launchctl kickstart -k gui/$(id -u)/local.magpie-link` | 日志在 `~/Library/Logs/magpie-link.log`。卸载：先执行 `launchctl bootout gui/$(id -u)/local.magpie-link`，再删除 `~/Library/LaunchAgents/local.magpie-link.plist` 以及 `~/.local/bin` 里的 `magpie-link`、`ml`、`ml-reconnect` |
+| Linux | `systemctl --user restart magpie-link` | `journalctl --user -u magpie-link`。卸载：先 `systemctl --user disable --now magpie-link`，删除用户服务目录里的 `magpie-link.service` 以及 `~/.local/bin` 里的 `magpie-link`、`ml`、`ml-reconnect`，再执行 `systemctl --user daemon-reload` |
 | Windows | 运行 `ml-reconnect` 或在任务计划程序启动 `MagpieLink` | 日志在 `%LocalAppData%\MagpieLink\forward.log`。卸载时结束并删除 `MagpieLink` 和 `MagpieLinkTray` 两个任务，再删除 `%LocalAppData%\MagpieLink` 中的程序 |
 
 升级时用新版安装包重新执行安装脚本。个人配置单独保存，不受影响。Windows 如果提示文件正在使用，请在任务计划程序结束该任务后重试。
@@ -109,22 +110,37 @@ Windows 也可以运行 `install.cmd -CommandsOnly` 单独安装快捷命令。�
 
 ## 从项目启动 Claude Code
 
-本机先安装 Claude Code，确保终端能运行 `claude`。在项目目录运行：
+本机先安装 Claude Code，确保终端能运行 `claude`。安装脚本（macOS 和 Linux 上的 `sh install.sh`、Windows 上的 `install.cmd`）和 Homebrew 在每个系统上提供同样的两个命令。在项目目录打开一个新终端，也可以使用 VS Code 的集成终端，然后运行：
 
 ```sh
-~/.local/bin/magpie-link claude
+ml             # 经隧道启动 Claude Code
+ml-reconnect   # 重新建立 SSH 连接
 ```
 
-Windows 上双击 `install.cmd` 后，在项目目录打开一个新终端，也可以使用 VS Code 的集成终端：
-
-```powershell
-ml
-ml-reconnect
-```
+macOS 和 Linux 上这两个命令是 `~/.local/bin` 里的小脚本；这个目录不在 `PATH` 里时，`install.sh` 会把它写进 shell 的启动文件（`~/.zshrc`、`~/.bash_profile` 或 `~/.bashrc`，其他情况写 `~/.profile`）。不安装时，`/path/to/magpie-link claude` 与 `ml` 等效。
 
 断线时运行 `ml-reconnect` 发起重连。用 `magpie-link status` 检查连接情况，再运行 `ml` 启动 Claude Code。
 
 `claude` 之后的参数会原样传递，退出码就是 Claude Code 自己的退出码。其他支持 Anthropic 接口的客户端，基础地址填 `http://127.0.0.1:13425`；支持 OpenAI 兼容接口的通常要加 `/v1`。端口按实际的 `local_port` 调整。`magpie-link env` 会把这些打印成环境变量，`eval "$(magpie-link env)"` 即可为当前终端设置好（PowerShell 用 `magpie-link env | Invoke-Expression`）。
+
+## 配合 CC GUI 使用
+
+[CC GUI](https://github.com/zhukunpenglinyutong/desktop-cc-gui) 是 Claude Code 的桌面客户端。两个工具都装好后不需要再配置：隧道实例运行期间，会在 CC GUI 的 Claude Code 渠道里加入一个名为 **Magpie Link** 的渠道，在 CC GUI 里聊天就走这条隧道。先装哪个都可以；CC GUI 第一次启动后半分钟内渠道就会出现。CC GUI 当时开着又没显示渠道时，重启一次。
+
+- 只有第一次加入、且 CC GUI 还在用官方配置时才会自动选中这个渠道。你自己选好的渠道不会被替换。
+- `local_port`、`model` 和 `small_model` 跟随配置自动更新。你在 CC GUI 里改的名称和其他设置会保留。
+- `magpie-link ccgui` 立即加入并选用这个渠道。`magpie-link ccgui remove` 移除它，后台实例不再自动加回。在 CC GUI 里直接删除渠道效果相同。
+- 配置里写 `"ccgui": false` 关闭自动维护。
+- CC GUI 把渠道密钥明文存在 `~/.ccgui-next/config.json`。不需要 token 的网关只会写入一个占位值。`gateway_requires_token` 为 `true` 时，在你运行 `magpie-link ccgui --with-token` 之前什么都不写；之后 token 会保持同步。
+- 用 `-p work` 选择的配置有自己的渠道 **Magpie Link (work)**。
+
+### 图形版安装包
+
+`magpie-link-gui-…` 这个 ZIP 多一个安装脚本：Windows 上是 `install-gui.cmd`，macOS 和 Linux 上是 `sh install-gui.sh`。它先完成普通安装（登录后自动启动隧道、`ml`、`ml-reconnect`），再下载 CC GUI 1.2.7，用脚本里记录的 SHA-256 校验和核对后为当前用户安装，启动一次，然后运行 `magpie-link ccgui`。已经装有 CC GUI 的电脑保留原有版本。之后 CC GUI 自行更新。
+
+CC GUI 提供 Windows x64、macOS（Apple 芯片和 Intel）和 Linux x86_64（AppImage，放在 `~/.local/bin/cc-gui`）的安装包；其他系统上安装脚本会提示，需要自行安装 CC GUI。它的 Windows 安装包没有代码签名，校验和是唯一的核对手段。macOS 上应用装在 `~/Applications`。
+
+目前只配置 Claude Code。CC GUI 使用便携模式时，把 `MAGPIE_LINK_CCGUI_HOME` 指向它的数据目录。
 
 ## 排查问题
 

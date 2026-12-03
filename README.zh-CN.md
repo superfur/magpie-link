@@ -24,7 +24,7 @@
 ## 快速开始
 
 1. 在服务器启动网关，确认它的模型列表在回环地址上可用。见[服务器准备](docs/zh-CN/server.md)。
-2. 在 [Releases](https://github.com/superfur/magpie-link/releases/latest) 下载对应系统和 CPU 的 ZIP 并解压。Intel / AMD 选 `amd64`，Apple 芯片和 ARM 设备选 `arm64`。用 Homebrew 安装：
+2. 在 [Releases](https://github.com/superfur/magpie-link/releases/latest) 下载对应系统和 CPU 的 ZIP 并解压。Intel / AMD 选 `amd64`，Apple 芯片和 ARM 设备选 `arm64`。同一个程序有两种安装包：`magpie-link-cli-…` 是命令行版；`magpie-link-gui-…` 是图形版，安装时会一并装好桌面客户端 [CC GUI](https://github.com/zhukunpenglinyutong/desktop-cc-gui)。用 Homebrew 安装：
 
    ```sh
    brew tap superfur/magpie-link https://github.com/superfur/magpie-link
@@ -50,7 +50,7 @@
    /path/to/magpie-link claude
    ```
 
-想让隧道登录后自动启动，运行 `sh install.sh`（macOS / Linux）或双击 `install.cmd`（Windows）。Windows 安装完成后，在新终端输入 `ml` 启动 Claude Code，或输入 `ml-reconnect` 恢复隧道。详见[客户端指南](docs/zh-CN/client.md)。
+想让隧道登录后自动启动，运行 `sh install.sh`（macOS / Linux）或双击 `install.cmd`（Windows）。安装完成后，在任意系统的新终端输入 `ml` 启动 Claude Code，或输入 `ml-reconnect` 恢复隧道。图形版改为运行 `sh install-gui.sh` 或双击 `install-gui.cmd`：它做同样的事，然后安装 CC GUI 并接到隧道上，装完就能在窗口里对话。详见[客户端指南](docs/zh-CN/client.md)。
 
 ## 命令
 
@@ -66,6 +66,7 @@
 | `password` / `token` | 更新已保存的凭据 |
 | `env` | 打印让 Anthropic / OpenAI 兼容工具指向隧道的环境变量 |
 | `claude [参数...]` | 在当前目录启动指向隧道的 Claude Code |
+| `ccgui` | 把隧道加为 [CC GUI](https://github.com/zhukunpenglinyutong/desktop-cc-gui) 的 Claude Code 渠道并选用；`ccgui remove` 移除 |
 | `version` | 打印版本号 |
 
 `magpie-link -p work <命令>` 使用配置目录下的 `work.json` 而不是 `config.json`，用于再开一条隧道。默认输出英文。在配置里写 `"language": "zh"`，或设置 `MAGPIE_LINK_LANG=zh` 即可切换为中文。面板右上角有独立的语言切换。
@@ -82,7 +83,7 @@
 ```sh
 go vet ./... && go test ./...     # 测试自建回环上的临时 SSH 服务
 go run . run                      # 使用你自己的配置
-python3 scripts/package.py        # 在 dist/ 生成六个 ZIP 和 SHA256SUMS
+python3 scripts/package.py        # 在 dist/ 生成十二个 ZIP（cli 和 gui）、SHA256SUMS 和发布说明
 python3 scripts/diagram.py        # 重新生成流程图
 ```
 

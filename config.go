@@ -36,6 +36,7 @@ type Profile struct {
 	Jump          []Hop     `json:"ssh_jump"`          // 依次经过的跳板机
 	Forwards      []Forward `json:"forwards"`          // 网关之外的额外端口转发
 	Notifications *bool     `json:"notifications"`     // 断线和恢复时的系统通知，默认开启
+	Ccgui         *bool     `json:"ccgui"`             // 自动维护 CC GUI 里的 Claude Code 渠道，默认开启
 }
 
 // Forward 把本机回环端口转发到从 SSH 目标主机看到的 remote 地址。

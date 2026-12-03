@@ -34,6 +34,7 @@ func usageText() string {
   token      update the gateway token
   env        print the environment variables that point other tools at the tunnel
   claude     start Claude Code in the current project; extra arguments pass through
+  ccgui      add this tunnel to CC GUI as its Claude Code channel and select it; "ccgui remove" takes it out
   version    print the version
 
 -p NAME uses NAME.json in the configuration folder instead of config.json, for a second tunnel.
@@ -51,6 +52,7 @@ Messages are English by default. Set "language": "zh" in the configuration or MA
   token      更新网关 token
   env        打印让其他工具指向隧道的环境变量
   claude     在当前项目启动 Claude Code，后面的参数原样传递
+  ccgui      把隧道加为 CC GUI 的 Claude Code 渠道并选用；ccgui remove 移除
   version    打印版本号
 
 -p 名字 使用配置目录下的 名字.json 而不是 config.json，用于再开一条隧道。
@@ -279,6 +281,27 @@ func run() error {
 			os.Exit(exit.ExitCode()) // 原样传递退出码，不额外报错
 		}
 		return e
+	case "ccgui":
+		mode, withToken := ccguiInstall, false
+		for _, arg := range args[1:] {
+			switch arg {
+			case "remove":
+				mode = ccguiRemove
+			case "--with-token":
+				withToken = true
+			default:
+				return errors.New(tr("usage: magpie-link ccgui [remove] [--with-token]", "用法：magpie-link ccgui [remove] [--with-token]"))
+			}
+		}
+		if _, e := p.syncCcgui(path, mode, withToken); e != nil {
+			return e
+		}
+		if mode == ccguiRemove {
+			fmt.Println(tr("The channel is no longer in CC GUI, and the background instance will not add it again. Run magpie-link ccgui to bring it back.", "已从 CC GUI 移除渠道，后台实例不会再自动添加。需要时运行 magpie-link ccgui 恢复。"))
+		} else {
+			fmt.Println(tr("CC GUI now uses this tunnel for Claude Code. Restart CC GUI if the channel does not show up.", "CC GUI 的 Claude Code 已改用这条隧道。渠道没有出现时重启一次 CC GUI。"))
+		}
+		return nil
 	case "background":
 		dir, e := os.UserCacheDir()
 		if e != nil {
@@ -397,6 +420,7 @@ func (p Profile) serve(open, idle bool) error {
 			openBrowser(p.panelURL())
 		}
 	}
+	go p.keepCcgui(ctx, path)
 	go t.keepWarm(ctx, 2*time.Minute, func() error {
 		res, e := gatewayClient.Get("http://" + local + "/")
 		if e == nil {

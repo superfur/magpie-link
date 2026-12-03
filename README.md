@@ -24,7 +24,7 @@ Use an LLM gateway that runs on your own server from any computer, through one S
 ## Quick start
 
 1. On the server, start the gateway and make sure its model list answers on the loopback address. See [Server setup](docs/server.md).
-2. Download the ZIP for your system and CPU from [Releases](https://github.com/superfur/magpie-link/releases/latest) and unpack it. Intel / AMD is `amd64`; Apple silicon and ARM devices are `arm64`. With Homebrew:
+2. Download the ZIP for your system and CPU from [Releases](https://github.com/superfur/magpie-link/releases/latest) and unpack it. Intel / AMD is `amd64`; Apple silicon and ARM devices are `arm64`. There are two editions of the same program: `magpie-link-cli-…` for the terminal, and `magpie-link-gui-…`, whose installer also sets up the [CC GUI](https://github.com/zhukunpenglinyutong/desktop-cc-gui) desktop app. With Homebrew:
 
    ```sh
    brew tap superfur/magpie-link https://github.com/superfur/magpie-link
@@ -50,7 +50,7 @@ Use an LLM gateway that runs on your own server from any computer, through one S
    /path/to/magpie-link claude
    ```
 
-To start the tunnel at every login, run `sh install.sh` (macOS / Linux) or double-click `install.cmd` (Windows). On Windows, open a new terminal after installation and use `ml` to start Claude Code or `ml-reconnect` to restore the tunnel. Details are in the [Client guide](docs/client.md).
+To start the tunnel at every login, run `sh install.sh` (macOS / Linux) or double-click `install.cmd` (Windows). After installation, open a new terminal on any system and use `ml` to start Claude Code or `ml-reconnect` to restore the tunnel. In the GUI edition, run `sh install-gui.sh` or double-click `install-gui.cmd` instead: it does the same, then installs CC GUI and connects it to the tunnel, so you can chat in a window right away. Details are in the [Client guide](docs/client.md).
 
 ## Commands
 
@@ -66,6 +66,7 @@ To start the tunnel at every login, run `sh install.sh` (macOS / Linux) or doubl
 | `password` / `token` | Replace a stored credential |
 | `env` | Print the environment variables that point Anthropic- and OpenAI-compatible tools at the tunnel |
 | `claude [args...]` | Start Claude Code in the current folder, pointed at the tunnel |
+| `ccgui` | Add the tunnel to [CC GUI](https://github.com/zhukunpenglinyutong/desktop-cc-gui) as its Claude Code channel and select it; `ccgui remove` takes it out |
 | `version` | Print the version |
 
 `magpie-link -p work <command>` uses `work.json` in the configuration folder instead of `config.json`, for a second tunnel. Output is English by default. Set `"language": "zh"` in the configuration, or `MAGPIE_LINK_LANG=zh`, for Chinese. The panel has its own switch.
@@ -82,7 +83,7 @@ To start the tunnel at every login, run `sh install.sh` (macOS / Linux) or doubl
 ```sh
 go vet ./... && go test ./...     # tests start their own SSH server on loopback
 go run . run                      # uses your own configuration
-python3 scripts/package.py        # six ZIPs and SHA256SUMS in dist/
+python3 scripts/package.py        # twelve ZIPs (cli and gui), SHA256SUMS and the release notes in dist/
 python3 scripts/diagram.py        # regenerate the workflow diagram
 ```
 

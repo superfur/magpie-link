@@ -23,6 +23,7 @@ Use `magpie-link disconnect` or **Disconnect** in the panel to close SSH and all
 | `panel_port` | Optional. Port of the panel, `local_port + 1` when omitted |
 | `language` | Optional. `en` (default) or `zh` for command-line output and tunnel events |
 | `notifications` | Optional. `false` turns off the system notifications about a tunnel that stays down or comes back |
+| `ccgui` | Optional. `false` stops Magpie Link from maintaining its channel in CC GUI. See [Using CC GUI](#using-cc-gui) |
 
 `setup` asks for what the login needs: the SSH password (one per jump host as well) or the passphrase of an encrypted key, and the gateway token when the configuration requires it. They are stored in the macOS Keychain, the Windows Credential Manager or the Linux Secret Service, scoped by SSH address, account and fingerprint. A new computer needs them entered again. `password` and `token` replace one credential each. On a Linux desktop the Secret Service must be unlocked; a foreground `run` can keep the SSH password in memory until it exits when nothing can store it.
 
@@ -91,8 +92,8 @@ Finish `init` and the configuration first, and stop any foreground instance or o
 
 | System | Check or restart | Logs and removal |
 |---|---|---|
-| macOS | `launchctl kickstart -k gui/$(id -u)/local.magpie-link` | Log in `~/Library/Logs/magpie-link.log`. To remove: `launchctl bootout gui/$(id -u)/local.magpie-link`, then delete `~/Library/LaunchAgents/local.magpie-link.plist` and `~/.local/bin/magpie-link` |
-| Linux | `systemctl --user restart magpie-link` | `journalctl --user -u magpie-link`. To remove: `systemctl --user disable --now magpie-link`, delete `magpie-link.service` from the user unit folder and `~/.local/bin/magpie-link`, then `systemctl --user daemon-reload` |
+| macOS | `launchctl kickstart -k gui/$(id -u)/local.magpie-link` | Log in `~/Library/Logs/magpie-link.log`. To remove: `launchctl bootout gui/$(id -u)/local.magpie-link`, then delete `~/Library/LaunchAgents/local.magpie-link.plist` and `magpie-link`, `ml`, `ml-reconnect` in `~/.local/bin` |
+| Linux | `systemctl --user restart magpie-link` | `journalctl --user -u magpie-link`. To remove: `systemctl --user disable --now magpie-link`, delete `magpie-link.service` from the user unit folder and `magpie-link`, `ml`, `ml-reconnect` in `~/.local/bin`, then `systemctl --user daemon-reload` |
 | Windows | Run `ml-reconnect` or start the `MagpieLink` task in Task Scheduler | Log in `%LocalAppData%\MagpieLink\forward.log`. To remove: end and delete the `MagpieLink` and `MagpieLinkTray` tasks, then delete the program in `%LocalAppData%\MagpieLink` |
 
 To upgrade, run the install script of the new package again. Your configuration is stored separately and is kept. If Windows reports that the file is in use, end the task in Task Scheduler and try again.
@@ -109,22 +110,37 @@ On Windows, `install.cmd -CommandsOnly` installs the command shortcuts without s
 
 ## Starting Claude Code from a project
 
-Install Claude Code so that `claude` works in your terminal, then run this in the project folder:
+Install Claude Code so that `claude` works in your terminal. The install scripts (`sh install.sh` on macOS and Linux, `install.cmd` on Windows) and Homebrew provide the same two commands on every system. Open a new terminal in your project, including the integrated terminal in VS Code, and run:
 
 ```sh
-~/.local/bin/magpie-link claude
+ml             # start Claude Code through the tunnel
+ml-reconnect   # open a fresh SSH session
 ```
 
-On Windows, double-click `install.cmd` and open a new terminal in your project, including the integrated terminal in VS Code. Use the installed commands:
-
-```powershell
-ml
-ml-reconnect
-```
+On macOS and Linux the commands are small scripts in `~/.local/bin`; when that folder is not on your `PATH`, `install.sh` adds it to your shell's startup file (`~/.zshrc`, `~/.bash_profile` or `~/.bashrc`, otherwise `~/.profile`). Without installing, `/path/to/magpie-link claude` does the same as `ml`.
 
 `ml-reconnect` requests a fresh SSH session. When the panel is already running, check the connection with `magpie-link status`, then use `ml` to start Claude Code.
 
 Arguments after `claude` are passed on, and the exit code is Claude Code's own. Other clients that speak the Anthropic API use the base URL `http://127.0.0.1:13425`; clients that speak the OpenAI-compatible API usually need `/v1` appended. Adjust the port to your `local_port`. `magpie-link env` prints these as environment variables, so `eval "$(magpie-link env)"` prepares the current shell (`magpie-link env | Invoke-Expression` in PowerShell).
+
+## Using CC GUI
+
+[CC GUI](https://github.com/zhukunpenglinyutong/desktop-cc-gui) is a desktop app for Claude Code. With both tools installed there is nothing to configure: while the tunnel instance runs, it adds a channel named **Magpie Link** to CC GUI's Claude Code channels, and you chat in CC GUI through the tunnel. The order of installation does not matter; the channel appears within half a minute of CC GUI's first start. Restart CC GUI if it was open and does not show the channel.
+
+- The channel is selected automatically only when it is first added and CC GUI still uses its official configuration. A channel you picked yourself is never replaced.
+- `local_port`, `model` and `small_model` are kept in sync with your configuration. A name or other settings you change inside CC GUI are kept.
+- `magpie-link ccgui` adds the channel now and selects it. `magpie-link ccgui remove` takes it out, and the background instance does not add it again. Deleting the channel inside CC GUI has the same effect.
+- `"ccgui": false` in the configuration turns the automatic part off.
+- CC GUI keeps channel keys as plain text in `~/.ccgui-next/config.json`. A gateway without a token only gets a placeholder there. When `gateway_requires_token` is `true`, nothing is written until you run `magpie-link ccgui --with-token`; from then on the token is kept up to date.
+- A profile selected with `-p work` gets its own channel, **Magpie Link (work)**.
+
+### The GUI package
+
+The `magpie-link-gui-…` ZIP has one more installer: `install-gui.cmd` on Windows, `sh install-gui.sh` on macOS and Linux. It runs the normal installation (tunnel at login, `ml`, `ml-reconnect`), then downloads CC GUI 1.2.7, checks the download against a SHA-256 checksum stored in the script, installs it for your account, starts it once and runs `magpie-link ccgui`. A computer that already has CC GUI keeps its version. CC GUI updates itself afterwards.
+
+CC GUI offers packages for Windows x64, macOS (Apple silicon and Intel) and Linux x86_64 (AppImage, placed at `~/.local/bin/cc-gui`); on other systems the installer says so and you install CC GUI yourself. Its Windows installer is not code-signed, so the checksum is the only verification. On macOS the app goes to `~/Applications`.
+
+Only Claude Code is set up. For CC GUI's portable mode, point `MAGPIE_LINK_CCGUI_HOME` at its data folder.
 
 ## Troubleshooting
 

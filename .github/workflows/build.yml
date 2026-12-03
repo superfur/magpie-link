@@ -61,5 +61,5 @@ jobs:
         run: |
           cd dist
           sha256sum -c SHA256SUMS
-          test "$(ls *.zip | wc -l)" -eq 6
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --generate-notes *.zip SHA256SUMS
+          test "$(ls *.zip | wc -l)" -eq 12
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes-file RELEASE_NOTES.md *.zip SHA256SUMS

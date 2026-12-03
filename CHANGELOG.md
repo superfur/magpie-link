@@ -1,5 +1,16 @@
 # Changelog · 更新日志
 
+## 1.1.0 — 2026-12-03
+
+- Releases now come in two editions of the same program. `magpie-link-cli-…` sets up the tunnel and the terminal commands. `magpie-link-gui-…` adds `install-gui`, which also installs CC GUI 1.2.7 (checked against a pinned SHA-256) and connects it to the tunnel.
+  发布包分为同一程序的两种版本。`magpie-link-cli-…` 安装隧道和终端命令。`magpie-link-gui-…` 多一个 `install-gui`，会一并安装 CC GUI 1.2.7（按固定的 SHA-256 校验）并接到隧道上。
+- `ml` and `ml-reconnect` now exist on macOS and Linux as well, installed by `install.sh` and by Homebrew, so the same two commands start Claude Code and restore the tunnel on every system.
+  macOS 和 Linux 上也有了 `ml` 和 `ml-reconnect`，由 `install.sh` 和 Homebrew 安装；三个系统用同样的两个命令启动 Claude Code 和恢复隧道。
+- The notes of a GitHub Release are now the matching section of this changelog, and a tag without such a section is not packaged.
+  GitHub Release 的说明改为取自本文件中对应版本的章节；没有对应章节的标签不会打包。
+- With [CC GUI](https://github.com/zhukunpenglinyutong/desktop-cc-gui) installed, the tunnel instance adds and maintains a **Magpie Link** channel for Claude Code there, so chatting in CC GUI goes through the tunnel without any setup. `magpie-link ccgui` and `ccgui remove` do it by hand; `"ccgui": false` turns it off.
+  装有 [CC GUI](https://github.com/zhukunpenglinyutong/desktop-cc-gui) 时，隧道实例会在其中加入并维护 Claude Code 的 **Magpie Link** 渠道，无需配置即可在 CC GUI 里经隧道聊天。`magpie-link ccgui` 和 `ccgui remove` 可手动操作；配置 `"ccgui": false` 关闭。
+
 ## 1.0.2 — 2026-12-02
 
 - `magpie-link reconnect` now starts a local instance in the background when the previous instance is gone.
