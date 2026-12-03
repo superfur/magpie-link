@@ -1,5 +1,10 @@
 # Changelog · 更新日志
 
+## 1.1.1 — 2026-12-03
+
+- The Windows installer now upgrades while Magpie Link is in use. It stops a tunnel that was started by `ml-reconnect` instead of leaving the old version on the port, and no longer fails with "file in use" when an `ml` session is open.
+  Windows 安装程序可以在 Magpie Link 使用中升级：由 `ml-reconnect` 启动的隧道会被停止，不再让旧版本继续占用端口；有 `ml` 会话开着时也不再因"文件被占用"而失败。
+
 ## 1.1.0 — 2026-12-03
 
 - Releases now come in two editions of the same program. `magpie-link-cli-…` sets up the tunnel and the terminal commands. `magpie-link-gui-…` adds `install-gui`, which also installs CC GUI 1.2.7 (checked against a pinned SHA-256) and connects it to the tunnel.

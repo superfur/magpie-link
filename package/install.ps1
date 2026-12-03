@@ -44,12 +44,25 @@ function Get-ExecutableHash($file) {
     } finally { $sha256.Dispose() }
 }
 
+# Windows cannot overwrite a program that is running (an open ml session, a tunnel started by ml-reconnect),
+# but it can rename it: move the old copy aside and remove it on a later run.
+function Copy-Executable($from, $to) {
+    Get-ChildItem -LiteralPath (Split-Path -Parent $to) -Filter 'magpie-link.exe.old-*' -ErrorAction SilentlyContinue |
+        Remove-Item -Force -ErrorAction SilentlyContinue
+    try {
+        Copy-Item -Force -LiteralPath $from -Destination $to
+    } catch {
+        Rename-Item -LiteralPath $to -NewName ('magpie-link.exe.old-' + [DateTime]::UtcNow.Ticks)
+        Copy-Item -Force -LiteralPath $from -Destination $to
+    }
+}
+
 # Keep the executable beside the PowerShell module so it can run in integrated terminals with a different PATH.
 $commands = Join-Path $documents 'WindowsPowerShell\Modules\MagpieLinkLauncher'
 New-Item -Force -ItemType Directory -Path $commands | Out-Null
 $commandExe = Join-Path $commands 'magpie-link.exe'
 if (-not (Test-Path -LiteralPath $commandExe) -or (Get-ExecutableHash $commandExe) -ne (Get-ExecutableHash $source)) {
-    Copy-Item -Force -LiteralPath $source -Destination $commandExe
+    Copy-Executable $source $commandExe
 }
 foreach ($file in @('MagpieLinkLauncher.psd1', 'MagpieLinkLauncher.psm1')) {
     Copy-Item -Force -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $commands
@@ -100,7 +113,9 @@ $exe = Join-Path $dir 'magpie-link.exe'
 if ($LASTEXITCODE -ne 0) { throw 'Check your local configuration and password store.' }
 $tasks = Get-ScheduledTask -TaskName $name,"${name}Tray" -ErrorAction SilentlyContinue
 foreach ($task in $tasks) { Stop-ScheduledTask -InputObject $task }
-Copy-Item -Force -LiteralPath $source -Destination $exe
+# An instance started outside the tasks (by ml-reconnect, or by hand) would keep the ports; stop only our own program.
+Get-Process -Name 'magpie-link' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Stop-Process -Force
+Copy-Executable $source $exe
 $action = New-ScheduledTaskAction -Execute $exe -Argument 'background' -WorkingDirectory $dir
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited

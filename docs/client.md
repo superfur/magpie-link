@@ -96,7 +96,7 @@ Finish `init` and the configuration first, and stop any foreground instance or o
 | Linux | `systemctl --user restart magpie-link` | `journalctl --user -u magpie-link`. To remove: `systemctl --user disable --now magpie-link`, delete `magpie-link.service` from the user unit folder and `magpie-link`, `ml`, `ml-reconnect` in `~/.local/bin`, then `systemctl --user daemon-reload` |
 | Windows | Run `ml-reconnect` or start the `MagpieLink` task in Task Scheduler | Log in `%LocalAppData%\MagpieLink\forward.log`. To remove: end and delete the `MagpieLink` and `MagpieLinkTray` tasks, then delete the program in `%LocalAppData%\MagpieLink` |
 
-To upgrade, run the install script of the new package again. Your configuration is stored separately and is kept. If Windows reports that the file is in use, end the task in Task Scheduler and try again.
+To upgrade, run the install script of the new package again. Your configuration is stored separately and is kept. On Windows the installer also works while a tunnel or an `ml` session is running: it stops the background tunnel and the tray icon, and open `ml` sessions keep the old program until they exit.
 
 On Windows, `install.cmd -CommandsOnly` installs the command shortcuts without setting up credentials or starting the scheduled tasks. The shortcuts are installed in `WindowsPowerShell\Modules\MagpieLinkLauncher` under your Documents folder. Remove that directory, its user PATH entry, and the Magpie Link import from both PowerShell profiles to uninstall the shortcuts.
 

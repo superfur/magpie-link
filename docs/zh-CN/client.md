@@ -96,7 +96,7 @@ macOS 的托盘图标包含在发布包和 Homebrew 构建里；用 `CGO_ENABLED
 | Linux | `systemctl --user restart magpie-link` | `journalctl --user -u magpie-link`。卸载：先 `systemctl --user disable --now magpie-link`，删除用户服务目录里的 `magpie-link.service` 以及 `~/.local/bin` 里的 `magpie-link`、`ml`、`ml-reconnect`，再执行 `systemctl --user daemon-reload` |
 | Windows | 运行 `ml-reconnect` 或在任务计划程序启动 `MagpieLink` | 日志在 `%LocalAppData%\MagpieLink\forward.log`。卸载时结束并删除 `MagpieLink` 和 `MagpieLinkTray` 两个任务，再删除 `%LocalAppData%\MagpieLink` 中的程序 |
 
-升级时用新版安装包重新执行安装脚本。个人配置单独保存，不受影响。Windows 如果提示文件正在使用，请在任务计划程序结束该任务后重试。
+升级时用新版安装包重新执行安装脚本。个人配置单独保存，不受影响。Windows 上隧道或 `ml` 会话正在运行时也可以直接安装：安装程序会停止后台隧道和托盘图标，已打开的 `ml` 会话继续使用旧程序直到退出。
 
 Windows 也可以运行 `install.cmd -CommandsOnly` 单独安装快捷命令。快捷命令位于「文档」文件夹下的 `WindowsPowerShell\Modules\MagpieLinkLauncher`。如需卸载，移除该目录、对应的用户 PATH 项，以及两版 PowerShell 配置文件中的 Magpie Link 导入语句。
 
