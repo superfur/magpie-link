@@ -1,5 +1,10 @@
 # Changelog · 更新日志
 
+## 1.1.2 — 2026-12-03
+
+- `ml` and CC GUI no longer fail with "bin executable does not exist on disk" when Claude Code was installed with bun. That error comes from Claude Code's own self-update, which moves the running program aside and sometimes never writes the new one. Magpie Link now puts the moved-aside copy back before starting Claude Code, and the tunnel instance does the same for CC GUI. For a bun install it also turns that self-update off (`DISABLE_AUTOUPDATER=1`); update with `bun add -g @anthropic-ai/claude-code`.
+  用 bun 安装 Claude Code 时，`ml` 和 CC GUI 不再报 "bin executable does not exist on disk"。该错误来自 Claude Code 的自动更新：它把正在运行的程序改名移开，有时却没写入新版本。现在 Magpie Link 启动 Claude Code 前会把移开的副本恢复回去，隧道实例也会为 CC GUI 做同样的检查；对 bun 安装同时关闭这一自动更新（`DISABLE_AUTOUPDATER=1`），更新请运行 `bun add -g @anthropic-ai/claude-code`。
+
 ## 1.1.1 — 2026-12-03
 
 - The Windows installer now upgrades while Magpie Link is in use. It stops a tunnel that was started by `ml-reconnect` instead of leaving the old version on the port, and no longer fails with "file in use" when an `ml` session is open.

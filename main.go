@@ -264,11 +264,21 @@ func run() error {
 		if e := p.health(token); e != nil {
 			return fmt.Errorf(tr("run magpie-link reconnect to restore the tunnel: %w", "请运行 magpie-link reconnect 恢复隧道：%w"), e)
 		}
+		onBun, restored, e := checkBunClaude()
+		if e != nil {
+			return e
+		}
+		if restored {
+			fmt.Fprintln(os.Stderr, claudeRestored())
+		}
 		cmd := exec.Command("claude", args[1:]...)
 		cmd.Stdin = os.Stdin
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		cmd.Env = os.Environ()
+		if onBun {
+			cmd.Env = append(cmd.Env, "DISABLE_AUTOUPDATER=1")
+		}
 		for _, kv := range p.clientEnv(token) {
 			if kv[0] != "OPENAI_BASE_URL" && kv[0] != "OPENAI_API_KEY" {
 				cmd.Env = append(cmd.Env, kv[0]+"="+kv[1])

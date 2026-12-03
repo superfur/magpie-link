@@ -267,6 +267,9 @@ func (p Profile) syncCcguiOnce(profilePath string, mode ccguiMode, withToken boo
 				env.set(kv[0], kv[1])
 			}
 		}
+		if claudeOnBun() {
+			env.set("DISABLE_AUTOUPDATER", "1") // CC GUI 启动的也是同一个 claude
+		}
 		if !present {
 			record.set("name", name) // 之后用户可以在 CC GUI 里改名
 		}
@@ -330,10 +333,22 @@ func (p Profile) keepCcgui(ctx context.Context, profilePath string) {
 	if !p.ccguiEnabled() {
 		return
 	}
-	last := ""
+	last, lastRepair := "", ""
 	tick := time.NewTicker(30 * time.Second)
 	defer tick.Stop()
 	for {
+		// CC GUI 启动的 claude 坏了时这里来修，不必等用户运行 ml。
+		_, restored, repairErr := checkBunClaude()
+		switch {
+		case restored:
+			log.Print(claudeRestored())
+		case repairErr != nil && repairErr.Error() != lastRepair:
+			log.Print(repairErr)
+		}
+		lastRepair = ""
+		if repairErr != nil {
+			lastRepair = repairErr.Error()
+		}
 		changed, err := p.syncCcgui(profilePath, ccguiAuto, false)
 		switch {
 		case err != nil && err.Error() != last:
