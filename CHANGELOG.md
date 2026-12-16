@@ -1,6 +1,6 @@
 # Changelog · 更新日志
 
-## Unreleased
+## 1.2.0 — 2026-12-16
 
 - The tunnel no longer needs an open terminal. On Windows the background task used to open a console window, and closing that window ended the tunnel; it now runs without a window, and the task is set to restart after a failure.
   隧道不再需要一直开着终端。以前 Windows 的后台任务会带出一个控制台窗口，关掉它隧道就停了；现在后台运行没有窗口，任务也设置为失败后重启。
