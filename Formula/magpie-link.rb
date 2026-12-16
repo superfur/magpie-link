@@ -1,8 +1,8 @@
 class MagpieLink < Formula
   desc "SSH tunnel to a remote LLM gateway with a local panel and tray icon"
   homepage "https://github.com/superfur/magpie-link"
-  url "https://github.com/superfur/magpie-link/archive/refs/tags/v1.1.2.tar.gz"
-  sha256 "b9d1f292371d11254d1029c66ba0e26f192c6c793251b6c9e784543ad4865b65"
+  url "https://github.com/superfur/magpie-link/archive/refs/tags/v1.2.0.tar.gz"
+  sha256 "e73deffd44164783a28a2f27b742946fc4b99563a487e599b0511f9b57b62b36"
   license "MIT"
   head "https://github.com/superfur/magpie-link.git", branch: "main"
 
