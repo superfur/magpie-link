@@ -233,7 +233,7 @@ func (p Profile) showPanel() error {
 	}
 	who, host := "user", "this-host"
 	if u, e := user.Current(); e == nil {
-		who = u.Username
+		who = u.Username[strings.LastIndex(u.Username, `\`)+1:] // Windows 上是 域\账号
 	}
 	if h, e := os.Hostname(); e == nil {
 		host = h

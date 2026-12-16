@@ -100,12 +100,12 @@ func TestParseServer(t *testing.T) {
 	dir := sshFolder(t)
 	os.WriteFile(filepath.Join(dir, "config"), []byte("Host box\n  HostName 10.0.0.1\n"), 0600)
 	for input, want := range map[string][2]string{
-		"me@ssh.example.org:2222":          {"ssh.example.org:2222", "me"},
-		"ssh.example.org":                  {"ssh.example.org:22", ""},
-		"ssh -p 2222 me@ssh.example.org":   {"ssh.example.org:2222", "me"},
+		"me@ssh.example.org:2222":         {"ssh.example.org:2222", "me"},
+		"ssh.example.org":                 {"ssh.example.org:22", ""},
+		"ssh -p 2222 me@ssh.example.org":  {"ssh.example.org:2222", "me"},
 		"me@target@gate.example.org:2022": {"gate.example.org:2022", "me@target"},
-		"box":                              {"box", ""},
-		"me@box":                           {"box", "me"},
+		"box":                             {"box", ""},
+		"me@box":                          {"box", "me"},
 	} {
 		address, user, e := parseServer(input)
 		if e != nil || address != want[0] || user != want[1] {
