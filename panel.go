@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"os/exec"
 	"runtime"
 	"strconv"
@@ -22,6 +23,7 @@ var page []byte
 // panel 是只监听本机回环地址的图形面板：展示隧道状态、网关额度，并接受重连请求。
 type panel struct {
 	control func(bool) error
+	quit    func() // 结束整个实例
 	p       Profile
 	t       *tunnel
 	started time.Time
@@ -238,6 +240,10 @@ func (g *panel) handler() http.Handler {
 			w.WriteHeader(http.StatusNoContent)
 		})
 	}
+	mux.HandleFunc("POST /api/stop", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+		time.AfterFunc(200*time.Millisecond, g.quit) // 先让这次应答发出去
+	})
 	local := loopback(g.p.panelPort())
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// 只接受直接访问本机地址的请求：挡住 DNS 重绑定和其他网页的跨站调用。
@@ -278,7 +284,7 @@ func (p Profile) panelState() *tunnelState {
 	return s.Tunnel
 }
 
-// errBusy 标记"转发端口已被占用"，ui 命令据此改为等待已有实例。
+// errBusy 标记"转发端口已被占用"：多半是已有实例在运行。
 var errBusy = errors.New("busy")
 
 type busy struct{ error }
@@ -303,6 +309,9 @@ func openBrowser(url string) error {
 		return exec.Command("open", url).Start()
 	case "windows":
 		return exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
+	}
+	if os.Getenv("WSL_DISTRO_NAME") != "" { // WSL：用 Windows 的浏览器，回环地址是通的
+		return exec.Command("explorer.exe", url).Start()
 	}
 	return exec.Command("xdg-open", url).Start()
 }

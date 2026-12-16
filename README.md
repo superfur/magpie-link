@@ -17,56 +17,61 @@ Use an LLM gateway that runs on your own server from any computer, through one S
 - **A panel in your browser.** `magpie-link ui` shows the tunnel state, the remaining quota of each window with its reset time, 30-day usage, recent requests, the model list and the tunnel event log. English and Chinese, light and dark.
 - **Stays connected.** SSH keepalives, automatic reconnect with backoff, an idle probe for SSH entries that drop quiet sessions, and a reason logged for every interruption. A tray icon shows the state, and a system notification tells you when the tunnel stays down or comes back.
 - **Logs in the way you already do.** Password, private key or `ssh-agent`; host aliases, keys and `ProxyJump` from `~/.ssh/config`; jump hosts; extra port forwards next to the gateway.
-- **Careful with secrets.** Passwords, key passphrases and the gateway token live in the system keychain; the host key is pinned to a fingerprint you verified or checked against `known_hosts`.
+- **Careful with secrets.** Passwords, key passphrases and the gateway token live in the system keychain; on a system without one they go to a file only your account can read, and only if you agree. The host key is pinned to a fingerprint you verified or checked against `known_hosts`.
 
 ![The panel](docs/images/panel.png)
 
 ## Quick start
 
 1. On the server, start the gateway and make sure its model list answers on the loopback address. See [Server setup](docs/server.md).
-2. Download the ZIP for your system and CPU from [Releases](https://github.com/superfur/magpie-link/releases/latest) and unpack it. Intel / AMD is `amd64`; Apple silicon and ARM devices are `arm64`. There are two editions of the same program: `magpie-link-cli-…` for the terminal, and `magpie-link-gui-…`, whose installer also sets up the [CC GUI](https://github.com/zhukunpenglinyutong/desktop-cc-gui) desktop app. With Homebrew:
+2. Install with one line. It is the same on every system, with or without a desktop:
 
    ```sh
-   brew tap superfur/magpie-link https://github.com/superfur/magpie-link
-   brew install magpie-link
+   # macOS and Linux
+   curl -fsSL https://raw.githubusercontent.com/superfur/magpie-link/main/package/get.sh | sh
    ```
 
-3. In the unpacked folder (on Windows PowerShell, replace `./magpie-link` with `.\magpie-link.exe`):
+   ```powershell
+   # Windows, in PowerShell
+   irm https://raw.githubusercontent.com/superfur/magpie-link/main/package/get.ps1 | iex
+   ```
+
+   It downloads the latest release, checks it against `SHA256SUMS` and runs `magpie-link install`. The first time, that asks for the SSH server (`user@host:port`, an alias from `~/.ssh/config`, or your whole `ssh` command), how to log in and the host fingerprint. It logs in once, lets you pick the models and writes the configuration for you. If Claude Code is missing, it offers to run the official installer.
+
+3. Open a new terminal in a project folder and start Claude Code through the tunnel:
 
    ```sh
-   ./magpie-link init     # prints the path of your new configuration file
+   ml
    ```
 
-   Open that JSON file and fill in the SSH address, user, fingerprint and model IDs. If you already connect with `ssh myserver`, this is enough for the SSH part: `"ssh_address": "myserver", "ssh_auth": "agent"` (or `"key"`). Then:
+The tunnel runs in the background and starts at every login; no terminal has to stay open. Run the same line again to upgrade, and `magpie-link uninstall` to remove it. Magpie Link is one file: it needs no Go, Node.js, Python or `ssh` program.
 
-   ```sh
-   ./magpie-link setup    # stores the SSH password or key passphrase in the system keychain
-   ./magpie-link ui       # starts the tunnel and opens the panel
-   ```
+**Other ways to install**
 
-4. From a project folder, start Claude Code through the tunnel:
+- **Download.** Take the ZIP for your system from [Releases](https://github.com/superfur/magpie-link/releases/latest) (Intel / AMD is `amd64`; Apple silicon and ARM are `arm64`), unpack it, and double-click `install.cmd` on Windows or `install.command` on macOS, or run `sh install.sh`. The macOS build is not signed by Apple: if macOS blocks the double-click, allow it under System Settings → Privacy & Security, or use the line above, which is not affected.
+- **With a desktop app.** The `magpie-link-gui-…` ZIP has `install-gui` as well, which also installs [CC GUI](https://github.com/zhukunpenglinyutong/desktop-cc-gui) and connects it to the tunnel. `magpie-link install --gui` does the same.
+- **Homebrew.** `brew tap superfur/magpie-link https://github.com/superfur/magpie-link && brew install magpie-link`, then `magpie-link setup` and `brew services start magpie-link`.
 
-   ```sh
-   /path/to/magpie-link claude
-   ```
-
-To start the tunnel at every login, run `sh install.sh` (macOS / Linux) or double-click `install.cmd` (Windows). After installation, open a new terminal on any system and use `ml` to start Claude Code or `ml-reconnect` to restore the tunnel. In the GUI edition, run `sh install-gui.sh` or double-click `install-gui.cmd` instead: it does the same, then installs CC GUI and connects it to the tunnel, so you can chat in a window right away. Details are in the [Client guide](docs/client.md).
+Details are in the [Client guide](docs/client.md).
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `init` | Create the configuration template and print its path |
-| `setup` | Store what the login needs: SSH password or key passphrase, and the gateway token if the configuration asks for one |
-| `run` | Run the tunnel and the panel in the foreground |
-| `ui` | Open the panel in a browser; starts the tunnel first if it is not running |
+| `install` / `uninstall` | Set everything up for this user, also for upgrades / remove it again and keep the configuration. `--gui` adds CC GUI, `--no-service` skips starting at login |
+| `setup` | First run: ask for the server, test the login and write the configuration. Later: store missing credentials |
+| `start` / `stop` | Start the tunnel in the background / stop it |
+| `ui` | Open the panel in a browser; starts the tunnel in the background first if it is not running. Also the default without a command |
 | `tray` | Show a tray icon for the running instance: state, open the panel, reconnect |
 | `status` | Print the tunnel state, the gateway check and the remaining quota |
+| `logs [-f]` | Print the end of the log; `-f` keeps following it |
 | `reconnect` | Open a new SSH session now, starting the local instance if needed |
 | `password` / `token` | Replace a stored credential |
 | `env` | Print the environment variables that point Anthropic- and OpenAI-compatible tools at the tunnel |
-| `claude [args...]` | Start Claude Code in the current folder, pointed at the tunnel |
+| `claude [args...]` | Start Claude Code in the current folder, pointed at the tunnel; starts the tunnel if needed |
 | `ccgui` | Add the tunnel to [CC GUI](https://github.com/zhukunpenglinyutong/desktop-cc-gui) as its Claude Code channel and select it; `ccgui remove` takes it out |
+| `init` | Only write a configuration template to edit by hand, and print its path |
+| `run` | Run the tunnel in the foreground, for service managers and debugging |
 | `version` | Print the version |
 
 `magpie-link -p work <command>` uses `work.json` in the configuration folder instead of `config.json`, for a second tunnel. Output is English by default. Set `"language": "zh"` in the configuration, or `MAGPIE_LINK_LANG=zh`, for Chinese. The panel has its own switch.
@@ -83,11 +88,11 @@ To start the tunnel at every login, run `sh install.sh` (macOS / Linux) or doubl
 ```sh
 go vet ./... && go test ./...     # tests start their own SSH server on loopback
 go run . run                      # uses your own configuration
-python3 scripts/package.py        # twelve ZIPs (cli and gui), SHA256SUMS and the release notes in dist/
+python3 scripts/package.py        # twelve ZIPs (cli and gui), four tar.gz, SHA256SUMS and the release notes in dist/
 python3 scripts/diagram.py        # regenerate the workflow diagram
 ```
 
-`config.go` holds the configuration, `credentials.go` talks to the system keychain, `ssh.go` resolves the route (ssh config, jump hosts), the login method and the host key check, `tunnel.go` keeps SSH alive and forwards TCP, `panel.go` and `ui/index.html` are the panel, `tray.go` and `notify.go` are the tray icon and the notifications, `lang.go` holds the version and the language switch, and `main.go` is the command line. The macOS tray icon needs cgo; every other build is pure Go. Personal connection settings and credentials always stay outside the repository.
+`config.go` holds the configuration, `setup.go` is the first-run setup, `start.go` starts and stops the background instance, `install.go` is the installation shared by all systems (what differs per system is in `package/platform.sh` and `platform.ps1`, built into the program), `credentials.go` talks to the system keychain, `ssh.go` resolves the route (ssh config, jump hosts), the login method and the host key check, `tunnel.go` keeps SSH alive and forwards TCP, `panel.go` and `ui/index.html` are the panel, `tray.go` and `notify.go` are the tray icon and the notifications, `lang.go` holds the version and the language switch, and `main.go` is the command line. The macOS tray icon needs cgo; every other build is pure Go. Personal connection settings and credentials always stay outside the repository.
 
 ## License
 

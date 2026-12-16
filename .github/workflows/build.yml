@@ -22,6 +22,11 @@ jobs:
           go-version-file: go.mod
       - run: go vet ./...
       - run: go test -count=1 ./...
+      - name: Install, use, upgrade and uninstall for real
+        shell: bash
+        run: |
+          go build -o "$RUNNER_TEMP/magpie-link.exe" .
+          MAGPIE_LINK_E2E="$RUNNER_TEMP/magpie-link.exe" go test -count=1 -v -run TestInstallEverywhere .
 
   package:
     needs: test
@@ -62,4 +67,5 @@ jobs:
           cd dist
           sha256sum -c SHA256SUMS
           test "$(ls *.zip | wc -l)" -eq 12
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes-file RELEASE_NOTES.md *.zip SHA256SUMS
+          test "$(ls *.tar.gz | wc -l)" -eq 4
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes-file RELEASE_NOTES.md *.zip *.tar.gz SHA256SUMS

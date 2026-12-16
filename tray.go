@@ -47,7 +47,7 @@ func trayIcon(c color.NRGBA) []byte {
 }
 
 // runTray 是面板接口的一个小客户端：隧道在别的进程里运行，托盘出问题不会影响转发。
-func runTray(p Profile) error {
+func runTray(p Profile, path string) error {
 	icons := map[string][]byte{
 		phaseConnected:    trayIcon(color.NRGBA{10, 172, 35, 255}),
 		phaseConnecting:   trayIcon(color.NRGBA{251, 179, 21, 255}),
@@ -85,18 +85,13 @@ func runTray(p Profile) error {
 					shown = phase
 					systray.SetIcon(icons[phase])
 					systray.SetTooltip("Magpie Link · " + names[phase])
-					if phase == "" {
-						again.Disable()
-					} else {
-						again.Enable()
-					}
 				}
 				status.SetTitle(line)
 				select {
 				case <-open.ClickedCh:
 					openBrowser(p.panelURL())
 				case <-again.ClickedCh:
-					p.requestControl("reconnect")
+					go p.reconnect(path) // 实例不在运行时会先启动它
 				case <-quit.ClickedCh:
 					systray.Quit()
 					return

@@ -17,10 +17,8 @@ class MagpieLink < Formula
   end
 
   service do
-    run [opt_bin/"magpie-link", "run"]
+    run [opt_bin/"magpie-link", "background"]
     keep_alive crashed: true
-    log_path var/"log/magpie-link.log"
-    error_log_path var/"log/magpie-link.log"
   end
 
   test do

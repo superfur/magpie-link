@@ -59,29 +59,29 @@
 <rect x="248" y="438" width="184" height="172" rx="12" fill="#fffefb" stroke="#d9d5cb" stroke-width="1.5"/>
 <circle cx="276" cy="468" r="14" fill="#257de0"/>
 <text x="276" y="473" font-family="ui-monospace,'SF Mono',Menlo,Consolas,'PingFang SC',monospace" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
-<text x="264" y="510" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="700" fill="#15181c" text-anchor="start">创建配置</text>
+<text x="264" y="510" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="700" fill="#15181c" text-anchor="start">一行命令安装</text>
 <rect x="260" y="524" width="160" height="26" rx="6" fill="#ebe8e1"/>
-<text x="268" y="541" font-family="ui-monospace,'SF Mono',Menlo,Consolas,'PingFang SC',monospace" font-size="12" font-weight="500" fill="#15181c" text-anchor="start">magpie-link init</text>
-<text x="264" y="572" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">填写地址、账号、</text>
-<text x="264" y="590" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">指纹和模型。</text>
+<text x="268" y="541" font-family="ui-monospace,'SF Mono',Menlo,Consolas,'PingFang SC',monospace" font-size="12" font-weight="500" fill="#15181c" text-anchor="start">magpie-link install</text>
+<text x="264" y="572" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">三个系统步骤相同，</text>
+<text x="264" y="590" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">之后登录系统自动启动。</text>
 <line x1="434" y1="468" x2="445" y2="468" stroke="#5d6168" stroke-width="1.5" marker-end="url(#a)"/>
 <rect x="448" y="438" width="184" height="172" rx="12" fill="#fffefb" stroke="#d9d5cb" stroke-width="1.5"/>
 <circle cx="476" cy="468" r="14" fill="#257de0"/>
 <text x="476" y="473" font-family="ui-monospace,'SF Mono',Menlo,Consolas,'PingFang SC',monospace" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
-<text x="464" y="510" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="700" fill="#15181c" text-anchor="start">保存凭据</text>
+<text x="464" y="510" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="700" fill="#15181c" text-anchor="start">回答几个问题</text>
 <rect x="460" y="524" width="160" height="26" rx="6" fill="#ebe8e1"/>
 <text x="468" y="541" font-family="ui-monospace,'SF Mono',Menlo,Consolas,'PingFang SC',monospace" font-size="12" font-weight="500" fill="#15181c" text-anchor="start">magpie-link setup</text>
-<text x="464" y="572" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">密码存入</text>
-<text x="464" y="590" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">系统密码库。</text>
+<text x="464" y="572" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">服务器、登录方式、模型；</text>
+<text x="464" y="590" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">测试通过后自动保存。</text>
 <line x1="634" y1="468" x2="645" y2="468" stroke="#5d6168" stroke-width="1.5" marker-end="url(#a)"/>
 <rect x="648" y="438" width="184" height="172" rx="12" fill="#fffefb" stroke="#d9d5cb" stroke-width="1.5"/>
 <circle cx="676" cy="468" r="14" fill="#257de0"/>
 <text x="676" y="473" font-family="ui-monospace,'SF Mono',Menlo,Consolas,'PingFang SC',monospace" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
-<text x="664" y="510" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="700" fill="#15181c" text-anchor="start">启动隧道</text>
+<text x="664" y="510" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="700" fill="#15181c" text-anchor="start">后台自动运行</text>
 <rect x="660" y="524" width="160" height="26" rx="6" fill="#ebe8e1"/>
-<text x="668" y="541" font-family="ui-monospace,'SF Mono',Menlo,Consolas,'PingFang SC',monospace" font-size="12" font-weight="500" fill="#15181c" text-anchor="start">magpie-link run</text>
-<text x="664" y="572" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">或用 install.sh / install.cmd</text>
-<text x="664" y="590" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">设为登录后自启动。</text>
+<text x="668" y="541" font-family="ui-monospace,'SF Mono',Menlo,Consolas,'PingFang SC',monospace" font-size="12" font-weight="500" fill="#15181c" text-anchor="start">magpie-link start</text>
+<text x="664" y="572" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">没有窗口，</text>
+<text x="664" y="590" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">不用一直开着终端。</text>
 <line x1="834" y1="468" x2="845" y2="468" stroke="#5d6168" stroke-width="1.5" marker-end="url(#a)"/>
 <rect x="848" y="438" width="184" height="172" rx="12" fill="#fffefb" stroke="#d9d5cb" stroke-width="1.5"/>
 <circle cx="876" cy="468" r="14" fill="#257de0"/>
@@ -97,7 +97,7 @@
 <text x="1076" y="473" font-family="ui-monospace,'SF Mono',Menlo,Consolas,'PingFang SC',monospace" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">6</text>
 <text x="1064" y="510" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="700" fill="#15181c" text-anchor="start">开始工作</text>
 <rect x="1060" y="524" width="160" height="26" rx="6" fill="#ebe8e1"/>
-<text x="1068" y="541" font-family="ui-monospace,'SF Mono',Menlo,Consolas,'PingFang SC',monospace" font-size="12" font-weight="500" fill="#15181c" text-anchor="start">magpie-link claude</text>
+<text x="1068" y="541" font-family="ui-monospace,'SF Mono',Menlo,Consolas,'PingFang SC',monospace" font-size="12" font-weight="500" fill="#15181c" text-anchor="start">ml</text>
 <text x="1064" y="572" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">Claude Code 走的就是</text>
 <text x="1064" y="590" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">你自己的网关。</text>
 <rect x="48" y="646" width="1184" height="106" rx="12" fill="#ebe8e1"/>

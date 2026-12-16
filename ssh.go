@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
@@ -271,6 +272,12 @@ func (p Profile) signers(r resolved, s secrets) ([]ssh.Signer, error) {
 			var phrase string
 			if phrase, e = s.read(credID("passphrase", file), tr("passphrase for ", "密钥口令 ")+file); e == nil {
 				signer, e = ssh.ParsePrivateKeyWithPassphrase(data, []byte(phrase))
+			}
+			if errors.Is(e, x509.IncorrectPasswordError) && s.prompt { // 保存过的口令不对：重新询问，否则 setup 也改不掉它
+				again := secrets{prompt: true, update: true, requireStore: s.requireStore}
+				if phrase, e = again.read(credID("passphrase", file), tr("passphrase for ", "密钥口令 ")+file); e == nil {
+					signer, e = ssh.ParsePrivateKeyWithPassphrase(data, []byte(phrase))
+				}
 			}
 		}
 		if e != nil {

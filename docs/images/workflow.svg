@@ -59,29 +59,29 @@
 <rect x="248" y="438" width="184" height="172" rx="12" fill="#fffefb" stroke="#d9d5cb" stroke-width="1.5"/>
 <circle cx="276" cy="468" r="14" fill="#257de0"/>
 <text x="276" y="473" font-family="ui-monospace,'SF Mono',Menlo,Consolas,'PingFang SC',monospace" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
-<text x="264" y="510" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="700" fill="#15181c" text-anchor="start">Create the config</text>
+<text x="264" y="510" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="700" fill="#15181c" text-anchor="start">Install with one line</text>
 <rect x="260" y="524" width="160" height="26" rx="6" fill="#ebe8e1"/>
-<text x="268" y="541" font-family="ui-monospace,'SF Mono',Menlo,Consolas,'PingFang SC',monospace" font-size="12" font-weight="500" fill="#15181c" text-anchor="start">magpie-link init</text>
-<text x="264" y="572" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">Fill in address, user,</text>
-<text x="264" y="590" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">fingerprint and models.</text>
+<text x="268" y="541" font-family="ui-monospace,'SF Mono',Menlo,Consolas,'PingFang SC',monospace" font-size="12" font-weight="500" fill="#15181c" text-anchor="start">magpie-link install</text>
+<text x="264" y="572" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">Same on Windows, macOS</text>
+<text x="264" y="590" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">and Linux; starts at login.</text>
 <line x1="434" y1="468" x2="445" y2="468" stroke="#5d6168" stroke-width="1.5" marker-end="url(#a)"/>
 <rect x="448" y="438" width="184" height="172" rx="12" fill="#fffefb" stroke="#d9d5cb" stroke-width="1.5"/>
 <circle cx="476" cy="468" r="14" fill="#257de0"/>
 <text x="476" y="473" font-family="ui-monospace,'SF Mono',Menlo,Consolas,'PingFang SC',monospace" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
-<text x="464" y="510" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="700" fill="#15181c" text-anchor="start">Store credentials</text>
+<text x="464" y="510" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="700" fill="#15181c" text-anchor="start">Answer its questions</text>
 <rect x="460" y="524" width="160" height="26" rx="6" fill="#ebe8e1"/>
 <text x="468" y="541" font-family="ui-monospace,'SF Mono',Menlo,Consolas,'PingFang SC',monospace" font-size="12" font-weight="500" fill="#15181c" text-anchor="start">magpie-link setup</text>
-<text x="464" y="572" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">The password goes into</text>
-<text x="464" y="590" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">the system keychain.</text>
+<text x="464" y="572" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">Server, login, models. It</text>
+<text x="464" y="590" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">tests them and saves.</text>
 <line x1="634" y1="468" x2="645" y2="468" stroke="#5d6168" stroke-width="1.5" marker-end="url(#a)"/>
 <rect x="648" y="438" width="184" height="172" rx="12" fill="#fffefb" stroke="#d9d5cb" stroke-width="1.5"/>
 <circle cx="676" cy="468" r="14" fill="#257de0"/>
 <text x="676" y="473" font-family="ui-monospace,'SF Mono',Menlo,Consolas,'PingFang SC',monospace" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
-<text x="664" y="510" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="700" fill="#15181c" text-anchor="start">Start the tunnel</text>
+<text x="664" y="510" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="700" fill="#15181c" text-anchor="start">Runs by itself</text>
 <rect x="660" y="524" width="160" height="26" rx="6" fill="#ebe8e1"/>
-<text x="668" y="541" font-family="ui-monospace,'SF Mono',Menlo,Consolas,'PingFang SC',monospace" font-size="12" font-weight="500" fill="#15181c" text-anchor="start">magpie-link run</text>
-<text x="664" y="572" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">Or install.sh / install.cmd</text>
-<text x="664" y="590" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">to start at every login.</text>
+<text x="668" y="541" font-family="ui-monospace,'SF Mono',Menlo,Consolas,'PingFang SC',monospace" font-size="12" font-weight="500" fill="#15181c" text-anchor="start">magpie-link start</text>
+<text x="664" y="572" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">In the background,</text>
+<text x="664" y="590" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">no terminal to keep open.</text>
 <line x1="834" y1="468" x2="845" y2="468" stroke="#5d6168" stroke-width="1.5" marker-end="url(#a)"/>
 <rect x="848" y="438" width="184" height="172" rx="12" fill="#fffefb" stroke="#d9d5cb" stroke-width="1.5"/>
 <circle cx="876" cy="468" r="14" fill="#257de0"/>
@@ -97,7 +97,7 @@
 <text x="1076" y="473" font-family="ui-monospace,'SF Mono',Menlo,Consolas,'PingFang SC',monospace" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">6</text>
 <text x="1064" y="510" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="700" fill="#15181c" text-anchor="start">Get to work</text>
 <rect x="1060" y="524" width="160" height="26" rx="6" fill="#ebe8e1"/>
-<text x="1068" y="541" font-family="ui-monospace,'SF Mono',Menlo,Consolas,'PingFang SC',monospace" font-size="12" font-weight="500" fill="#15181c" text-anchor="start">magpie-link claude</text>
+<text x="1068" y="541" font-family="ui-monospace,'SF Mono',Menlo,Consolas,'PingFang SC',monospace" font-size="12" font-weight="500" fill="#15181c" text-anchor="start">ml</text>
 <text x="1064" y="572" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">Claude Code now talks</text>
 <text x="1064" y="590" font-family="'Avenir Next','Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="12" font-weight="400" fill="#5d6168" text-anchor="start">to your own gateway.</text>
 <rect x="48" y="646" width="1184" height="106" rx="12" fill="#ebe8e1"/>

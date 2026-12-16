@@ -15,6 +15,7 @@ func notify(title, text string) {
 	case "windows":
 		cmd = exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", windowsToast)
 		cmd.Env = append(os.Environ(), "MAGPIE_LINK_TITLE="+title, "MAGPIE_LINK_TEXT="+text)
+		cmd.SysProcAttr = hiddenProcessAttrs()
 	default:
 		cmd = exec.Command("notify-send", "--app-name=Magpie Link", title, text)
 	}

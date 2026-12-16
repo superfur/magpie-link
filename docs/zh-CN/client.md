@@ -6,7 +6,7 @@
 
 ## 配置位置和凭据
 
-`magpie-link init` 会打印个人配置的路径，并在首次运行时创建模板。macOS 默认在 `~/Library/Application Support/magpie-link`，Linux 在 `~/.config/magpie-link`（支持 `XDG_CONFIG_HOME`），Windows 在 `%AppData%\magpie-link`。已有文件不会被覆盖。要再开一条隧道，`magpie-link -p work <命令>` 会使用同一目录下的 `work.json`（记得换一个 `local_port`）；`MAGPIE_LINK_CONFIG` 可以指向任意位置的配置文件。
+`magpie-link setup` 首次运行时会询问所需信息、测试登录并写好个人配置；还没有配置时，`start`、`ui`、`claude` 和安装脚本也会这样做。不在 `known_hosts` 里的主机，要等你核对过指纹才会接受。之后要修改下面的字段，直接编辑这个文件，再运行 `magpie-link stop` 和 `magpie-link start`。想从头手写配置，可用 `magpie-link init` 创建模板并打印路径。macOS 默认在 `~/Library/Application Support/magpie-link`，Linux 在 `~/.config/magpie-link`（支持 `XDG_CONFIG_HOME`），Windows 在 `%AppData%\magpie-link`。已有文件不会被覆盖。要再开一条隧道，`magpie-link -p work <命令>` 会使用同一目录下的 `work.json`（记得换一个 `local_port`）；`MAGPIE_LINK_CONFIG` 可以指向任意位置的配置文件。
 
 | 字段 | 填写内容 |
 |---|---|
@@ -25,7 +25,7 @@
 | `notifications` | 可选。填 `false` 关闭"隧道长时间中断 / 恢复"的系统通知 |
 | `ccgui` | 可选。填 `false` 后不再维护 CC GUI 里的渠道。见[配合 CC GUI 使用](#配合-cc-gui-使用) |
 
-`setup` 交互式录入登录所需的凭据：SSH 密码（每台跳板机各一个）或加密私钥的口令，配置要求时再录入网关 token。它们保存在 macOS 钥匙串、Windows 凭据管理器或 Linux Secret Service，按 SSH 地址、账号和指纹隔离。换电脑需要重新录入。`password` 和 `token` 分别更新对应凭据。Linux 桌面需要已解锁的 Secret Service；密码库不可用时，前台 `run` 可以把 SSH 密码留在内存里直到退出。
+已有配置时，`setup` 交互式录入登录所需的凭据：SSH 密码（每台跳板机各一个）或加密私钥的口令，配置要求时再录入网关 token。它们保存在 macOS 钥匙串、Windows 凭据管理器或 Linux Secret Service，按 SSH 地址、账号和指纹隔离。换电脑需要重新录入。`password` 和 `token` 分别更新对应凭据。Linux 桌面需要已解锁的 Secret Service；没有密码库时见[没有桌面的 Linux](#没有桌面的-linux)。
 
 ## 登录方式
 
@@ -60,7 +60,7 @@
 
 ## 图形面板
 
-`magpie-link ui` 会在浏览器打开 `http://127.0.0.1:13426/`。如果隧道还没运行，这个命令会先在前台启动它。
+`magpie-link ui` 会在浏览器打开 `http://127.0.0.1:13426/`。如果隧道还没运行，这个命令会先在后台启动它，终端可以关掉。停止请运行 `magpie-link stop`。
 
 ![图形面板](../images/panel.zh-CN.png)
 
@@ -80,25 +80,42 @@
 
 ## 托盘图标和系统通知
 
-`magpie-link tray` 为已经在运行的实例在菜单栏或系统托盘显示一个图标：已连接为绿色，连接中或等待重试为黄色，已停止为红色，没有实例在运行为灰色。菜单里可以打开面板和重连。托盘是一个只读取状态的独立小进程，关掉它不会影响隧道。安装脚本会让它随登录启动。
+`magpie-link tray` 为已经在运行的实例在菜单栏或系统托盘显示一个图标：已连接为绿色，连接中或等待重试为黄色，已停止为红色，没有实例在运行为灰色。菜单里可以打开面板和重连，实例没在运行时重连会先启动它。托盘是一个只读取状态的独立小进程，关掉它不会影响隧道。安装脚本会让它随登录启动。
 
 隧道中断超过 20 秒、之后恢复，以及因为登录被拒或主机密钥问题而停止时，隧道进程会发一条系统通知；很快重连成功的短暂中断不打扰。配置 `"notifications": false` 可以关闭。macOS 用 `osascript`，Linux 用 `notify-send`，Windows 用 PowerShell 弹出通知。
 
 macOS 的托盘图标包含在发布包和 Homebrew 构建里；用 `CGO_ENABLED=0` 自行编译的版本没有托盘。
 
-## 安装后台服务
+## 安装、升级和卸载
 
-先完成 `init` 和配置，并结束前台实例或占用同一端口的旧隧道。macOS / Linux 在解压目录运行 `sh install.sh`，Windows 双击 `install.cmd`。之后隧道会在登录后自动启动，崩溃时自动拉起。用 Homebrew 安装时，`brew services start magpie-link` 在 macOS 和 Linux 上起同样的作用；安装脚本和 Homebrew 服务二选一，否则两者会争抢同一个端口。
+`magpie-link install` 在 Windows、macOS 和 Linux 上做的事相同；一行安装命令和安装包里的 `install` 脚本都只是调用它。它会询问缺少的信息，复制程序，添加 `ml` 和 `ml-reconnect`，设置登录后自动启动，检查连接；没有 Claude Code 时询问是否运行官方安装命令。所有内容只属于当前账号，不需要管理员权限。升级时再运行一次它或一行安装命令即可：配置保留，已打开的 `ml` 会话不受影响。
 
-| 系统 | 检查或重启 | 日志与卸载 |
-|---|---|---|
-| macOS | `launchctl kickstart -k gui/$(id -u)/local.magpie-link` | 日志在 `~/Library/Logs/magpie-link.log`。卸载：先执行 `launchctl bootout gui/$(id -u)/local.magpie-link`，再删除 `~/Library/LaunchAgents/local.magpie-link.plist` 以及 `~/.local/bin` 里的 `magpie-link`、`ml`、`ml-reconnect` |
-| Linux | `systemctl --user restart magpie-link` | `journalctl --user -u magpie-link`。卸载：先 `systemctl --user disable --now magpie-link`，删除用户服务目录里的 `magpie-link.service` 以及 `~/.local/bin` 里的 `magpie-link`、`ml`、`ml-reconnect`，再执行 `systemctl --user daemon-reload` |
-| Windows | 运行 `ml-reconnect` 或在任务计划程序启动 `MagpieLink` | 日志在 `%LocalAppData%\MagpieLink\forward.log`。卸载时结束并删除 `MagpieLink` 和 `MagpieLinkTray` 两个任务，再删除 `%LocalAppData%\MagpieLink` 中的程序 |
+| 要做的事 | 所有系统 |
+|---|---|
+| 启动、停止 | `magpie-link start`、`magpie-link stop` |
+| 检查 | `magpie-link status` |
+| 日志 | `magpie-link logs`，持续查看用 `logs -f` |
+| 卸载 | `magpie-link uninstall`，配置和已保存的凭据会保留 |
+| 安装但不随登录启动 | `magpie-link install --no-service`，之后由 `ml` 按需启动隧道 |
 
-升级时用新版安装包重新执行安装脚本。个人配置单独保存，不受影响。Windows 上隧道或 `ml` 会话正在运行时也可以直接安装：安装程序会停止后台隧道和托盘图标，已打开的 `ml` 会话继续使用旧程序直到退出。
+只有这些细节不同：
 
-Windows 也可以运行 `install.cmd -CommandsOnly` 单独安装快捷命令。快捷命令位于「文档」文件夹下的 `WindowsPowerShell\Modules\MagpieLinkLauncher`。如需卸载，移除该目录、对应的用户 PATH 项，以及两版 PowerShell 配置文件中的 Magpie Link 导入语句。
+| 系统 | 程序位置 | 登录自启动方式 | 日志文件 |
+|---|---|---|---|
+| Windows | `%LocalAppData%\MagpieLink` | 计划任务 `MagpieLink` 和 `MagpieLinkTray` | `%LocalAppData%\MagpieLink\forward.log` |
+| macOS | `~/.local/bin` | LaunchAgent `local.magpie-link` 和 `local.magpie-link.tray` | `~/Library/Logs/MagpieLink/forward.log` |
+| Linux | `~/.local/bin` | systemd 用户服务 `magpie-link` | `~/.cache/MagpieLink/forward.log` |
+
+用 Homebrew 安装的，用 `brew services start magpie-link` 代替 `install`，二选一，否则两者会争抢同一个端口。用 `-p 名字` 选择的隧道不会随登录启动，请运行 `magpie-link -p 名字 start`。如果有旧隧道占用同一端口，请先结束它。
+
+### 没有桌面的 Linux
+
+服务器、容器或 SSH 会话里用法相同，从一行安装到 `ml` 都一样。不同之处：
+
+- **面板。** `magpie-link ui` 会在终端里显示状态，并给出 `ssh -L` 命令，让你在自己电脑的浏览器里打开面板。
+- **凭据。** 没有 Secret Service 时，`setup` 会询问是否把密码或 token 不加密地保存在 `~/.config/magpie-link/credentials`，仅你的账号可读。使用 `"ssh_auth": "key"` 且私钥没有口令，或使用 `agent` 时，不需要保存密码。
+- **退出登录后。** `install` 会为你的账号打开 linger（`loginctl enable-linger`），没有人登录时隧道也会运行。`uninstall` 不会关掉它，因为别的服务可能也在用；需要时运行 `loginctl disable-linger`。
+- **没有 systemd。** 不会随登录启动，由 `ml` 和 `magpie-link start` 按需启动隧道。
 
 ## 隧道如何保持在线
 
@@ -110,14 +127,14 @@ Windows 也可以运行 `install.cmd -CommandsOnly` 单独安装快捷命令。�
 
 ## 从项目启动 Claude Code
 
-本机先安装 Claude Code，确保终端能运行 `claude`。安装脚本（macOS 和 Linux 上的 `sh install.sh`、Windows 上的 `install.cmd`）和 Homebrew 在每个系统上提供同样的两个命令。在项目目录打开一个新终端，也可以使用 VS Code 的集成终端，然后运行：
+电脑上没有 Claude Code 时，`ml` 会显示官方安装命令，你同意后才运行。`magpie-link install` 和 Homebrew 在每个系统上提供同样的两个命令。在项目目录打开一个新终端，也可以使用 VS Code 的集成终端，然后运行：
 
 ```sh
 ml             # 经隧道启动 Claude Code
 ml-reconnect   # 重新建立 SSH 连接
 ```
 
-macOS 和 Linux 上这两个命令是 `~/.local/bin` 里的小脚本；这个目录不在 `PATH` 里时，`install.sh` 会把它写进 shell 的启动文件（`~/.zshrc`、`~/.bash_profile` 或 `~/.bashrc`，其他情况写 `~/.profile`）。不安装时，`/path/to/magpie-link claude` 与 `ml` 等效。
+macOS 和 Linux 上这两个命令是 `~/.local/bin` 里的小脚本；这个目录不在 `PATH` 里时，`install` 会把它写进 shell 的启动文件（`~/.zshrc`、`~/.bash_profile` 或 `~/.bashrc`，其他情况写 `~/.profile`）。不安装时，`/path/to/magpie-link claude` 与 `ml` 等效。隧道没在运行时，两者都会先启动它；你手动断开的隧道会保持断开，直到运行 `ml-reconnect`。
 
 断线时运行 `ml-reconnect` 发起重连。用 `magpie-link status` 检查连接情况，再运行 `ml` 启动 Claude Code。
 
@@ -136,7 +153,7 @@ macOS 和 Linux 上这两个命令是 `~/.local/bin` 里的小脚本；这个目
 
 ### 图形版安装包
 
-`magpie-link-gui-…` 这个 ZIP 多一个安装脚本：Windows 上是 `install-gui.cmd`，macOS 和 Linux 上是 `sh install-gui.sh`。它先完成普通安装（登录后自动启动隧道、`ml`、`ml-reconnect`），再下载 CC GUI 1.2.7，用脚本里记录的 SHA-256 校验和核对后为当前用户安装，启动一次，然后运行 `magpie-link ccgui`。已经装有 CC GUI 的电脑保留原有版本。之后 CC GUI 自行更新。
+`magpie-link-gui-…` 这个 ZIP 多一个安装脚本：Windows 上是 `install-gui.cmd`，macOS 上是 `install-gui.command`，Linux 上是 `sh install-gui.sh`。`magpie-link install --gui` 效果相同。它先完成普通安装（登录后自动启动隧道、`ml`、`ml-reconnect`），再下载 CC GUI 1.2.7，用程序内置的 SHA-256 校验和核对后为当前用户安装，启动一次，然后运行 `magpie-link ccgui`。已经装有 CC GUI 的电脑保留原有版本。之后 CC GUI 自行更新。
 
 CC GUI 提供 Windows x64、macOS（Apple 芯片和 Intel）和 Linux x86_64（AppImage，放在 `~/.local/bin/cc-gui`）的安装包；其他系统上安装脚本会提示，需要自行安装 CC GUI。它的 Windows 安装包没有代码签名，校验和是唯一的核对手段。macOS 上应用装在 `~/Applications`。
 
@@ -146,7 +163,7 @@ CC GUI 提供 Windows x64、macOS（Apple 芯片和 Intel）和 Linux x86_64（A
 
 | 现象 | 检查什么 |
 |---|---|
-| 提示监听 `127.0.0.1:13425` 失败 | 已经有实例在运行，直接用 `magpie-link ui` 或 `status`；从 0.1 升级后要重新执行安装脚本，让后台服务换成新程序 |
+| 提示监听 `127.0.0.1:13425` 失败 | 已经有实例在运行，直接用 `magpie-link ui` 或 `status`，或用 `magpie-link stop` 结束它；从 0.1 升级后要重新执行安装脚本，让后台服务换成新程序 |
 | 面板显示"已停止" | 看红色提示：更新密码、检查密钥或 agent，或核实主机密钥，然后点重连 |
 | "known_hosts 里没有这台 SSH 主机" | 先用 `ssh` 连接一次记录主机密钥，或填写 `ssh_host_fingerprint` |
 | 后台服务报"没有找到 ssh-agent" | 服务拿不到 `SSH_AUTH_SOCK`；改用 `"ssh_auth": "key"`，或把这个变量提供给用户服务 |

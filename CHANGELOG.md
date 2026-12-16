@@ -1,5 +1,26 @@
 # Changelog · 更新日志
 
+## Unreleased
+
+- The tunnel no longer needs an open terminal. On Windows the background task used to open a console window, and closing that window ended the tunnel; it now runs without a window, and the task is set to restart after a failure.
+  隧道不再需要一直开着终端。以前 Windows 的后台任务会带出一个控制台窗口，关掉它隧道就停了；现在后台运行没有窗口，任务也设置为失败后重启。
+- New `magpie-link start` and `magpie-link stop`. `ui` starts the tunnel in the background instead of holding the terminal, and `magpie-link` without a command (or a double-click) does the same as `ui`.
+  新增 `magpie-link start` 和 `magpie-link stop`。`ui` 改为在后台启动隧道，不再占住终端；不带命令运行（或双击）与 `ui` 效果相同。
+- `ml` starts the tunnel when it is not running, also finds a Claude Code that is installed but not on `PATH`, and offers to run the official installer when there is none.
+  `ml` 在隧道没运行时会先启动它；能找到已安装但不在 `PATH` 里的 Claude Code，没有安装时询问是否运行官方安装命令。
+- First-time setup asks questions instead of requiring a hand-edited JSON file: it shows the host fingerprint to verify, tests the login, detects whether the gateway needs a token and lists the models to choose from. The install scripts use it, so one run is enough.
+  首次设置改为问答，不用再手动编辑 JSON：显示主机指纹供核对、测试登录、判断网关是否需要 token，并列出模型供选择。安装脚本也使用它，运行一次即可装好。
+- `setup` asks again when the stored passphrase of a private key is wrong, and **Reconnect** in the tray starts the instance when it is not running.
+  已保存的私钥口令不对时，`setup` 会重新询问；托盘的「重连」在实例没运行时会先启动它。
+- The same experience on Windows, macOS and Linux: `magpie-link install`, `uninstall` and `logs` work identically everywhere, and one line installs or upgrades on each system (`package/get.sh`, `package/get.ps1`). The macOS packages have an `install.command` to double-click.
+  Windows、macOS 和 Linux 体验一致：`magpie-link install`、`uninstall` 和 `logs` 在各系统上用法相同，每个系统都可以用一行命令安装或升级（`package/get.sh`、`package/get.ps1`）。macOS 安装包里有可双击的 `install.command`。
+- Linux without a desktop is fully supported: `ui` shows the state in the terminal and how to reach the panel from your own computer, the tunnel keeps running after you log out, and where there is no keychain `setup` offers a file only your account can read.
+  完整支持没有桌面的 Linux：`ui` 在终端里显示状态，并说明怎样从自己的电脑打开面板；退出登录后隧道继续运行；没有密码库时，`setup` 会询问是否存入仅本账号可读的文件。
+- On Windows there is now a single copy of the program in `%LocalAppData%\MagpieLink`, `magpie-link` itself works in every new terminal, and new PowerShell windows no longer print a warning about unapproved verbs. An upgrade also replaces a background instance that was started by `ml` or `ml-reconnect`.
+  Windows 上只保留一份程序，位于 `%LocalAppData%\MagpieLink`；新终端里可以直接使用 `magpie-link`；新开的 PowerShell 不再出现 "unapproved verbs" 警告。升级时也会替换由 `ml` 或 `ml-reconnect` 启动的后台实例。
+- The log is in one file on every system, including macOS and Linux services, and is limited in size.
+  各系统的日志都集中在一个文件里，包括 macOS 和 Linux 的后台服务，并限制了大小。
+
 ## 1.1.2 — 2026-12-03
 
 - `ml` and CC GUI no longer fail with "bin executable does not exist on disk" when Claude Code was installed with bun. That error comes from Claude Code's own self-update, which moves the running program aside and sometimes never writes the new one. Magpie Link now puts the moved-aside copy back before starting Claude Code, and the tunnel instance does the same for CC GUI. For a bun install it also turns that self-update off (`DISABLE_AUTOUPDATER=1`); update with `bun add -g @anthropic-ai/claude-code`.

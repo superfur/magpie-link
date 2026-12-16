@@ -90,7 +90,7 @@ func loadProfile(path string) (Profile, error) {
 	var p Profile
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return p, fmt.Errorf(tr("cannot read the configuration, run init first: %w", "读取配置失败，可先运行 init：%w"), err)
+		return p, fmt.Errorf(tr("cannot read the configuration, run magpie-link setup in a terminal first: %w", "读取配置失败，请先在终端运行 magpie-link setup：%w"), err)
 	}
 	d := json.NewDecoder(bytes.NewReader(data))
 	d.DisallowUnknownFields()

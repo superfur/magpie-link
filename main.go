@@ -12,49 +12,66 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
-	"path/filepath"
 	"regexp"
 	"runtime"
 	"syscall"
 	"time"
+
+	"golang.org/x/term"
 )
 
 func usageText() string {
 	return tr(`magpie-link [-p profile] <command>
 
-  init       create the configuration template and print its path
-  setup      store what the login needs (SSH password or key passphrase, gateway token)
-  run        start forwarding and the panel in the foreground
-  ui         open the panel in a browser (starts forwarding if needed)
+  install    set everything up for this user: commands, start at login, Claude Code; also upgrades.
+             --gui adds CC GUI, --no-service skips starting at login
+  uninstall  remove it again; the configuration is kept
+  setup      first run: ask for the server, test the login and write the configuration;
+             later: store what the login needs (SSH password or key passphrase, gateway token)
+  start      start the tunnel in the background; the terminal can be closed
+  stop       stop the background instance
+  ui         open the panel in a browser (starts the tunnel in the background if needed)
   tray       show a tray icon for the running instance
   status     check the tunnel, the gateway and the remaining quota
+  logs       show the end of the log; -f keeps following it
   disconnect close SSH and keep the panel available
   reconnect  reconnect SSH now, starting the local instance if needed
   password   update the SSH password
   token      update the gateway token
   env        print the environment variables that point other tools at the tunnel
-  claude     start Claude Code in the current project; extra arguments pass through
+  claude     start Claude Code in the current project (starts the tunnel if needed); extra arguments pass through
   ccgui      add this tunnel to CC GUI as its Claude Code channel and select it; "ccgui remove" takes it out
+  init       only write a configuration template to edit by hand, and print its path
+  run        run the tunnel in the foreground, for service managers and debugging
   version    print the version
 
+Without a command in a terminal, magpie-link does the same as ui.
 -p NAME uses NAME.json in the configuration folder instead of config.json, for a second tunnel.
 Messages are English by default. Set "language": "zh" in the configuration or MAGPIE_LINK_LANG=zh for Chinese.`, `magpie-link [-p 配置名] <命令>
 
-  init       创建配置模板并打印路径
-  setup      录入登录所需的凭据（SSH 密码或密钥口令、网关 token）
-  run        前台启动转发和图形面板
-  ui         在浏览器打开图形面板（未启动时先启动）
+  install    为当前用户装好一切：命令、登录自启动、Claude Code；也用于升级。
+             --gui 同时安装 CC GUI，--no-service 不设登录自启动
+  uninstall  卸载，保留配置
+  setup      首次运行：询问服务器信息，测试登录并写好配置；
+             之后：录入登录所需的凭据（SSH 密码或密钥口令、网关 token）
+  start      在后台启动隧道，终端可以关掉
+  stop       停止后台实例
+  ui         在浏览器打开图形面板（未启动时先在后台启动隧道）
   tray       为正在运行的实例显示托盘图标
   status     检查隧道、网关和剩余额度
+  logs       显示日志末尾；加 -f 持续输出
   disconnect 关闭 SSH 并保留网页面板
   reconnect  立即重连 SSH，必要时启动本地实例
   password   更新 SSH 密码
   token      更新网关 token
   env        打印让其他工具指向隧道的环境变量
-  claude     在当前项目启动 Claude Code，后面的参数原样传递
+  claude     在当前项目启动 Claude Code（未启动时先启动隧道），后面的参数原样传递
   ccgui      把隧道加为 CC GUI 的 Claude Code 渠道并选用；ccgui remove 移除
+  init       只写出供手动编辑的配置模板，并打印路径
+  run        前台运行隧道，供服务管理器和调试使用
   version    打印版本号
 
+在终端里不带命令运行时，效果与 ui 相同。
 -p 名字 使用配置目录下的 名字.json 而不是 config.json，用于再开一条隧道。
 默认输出英文。在配置里写 "language": "zh" 或设置 MAGPIE_LINK_LANG=zh 切换为中文。`)
 }
@@ -114,6 +131,9 @@ func (p Profile) status() error {
 		return e
 	}
 	if e = p.health(token); e != nil {
+		if !hasPanel {
+			return errors.New(tr("the tunnel is not running; start it with magpie-link start", "隧道没有在运行，用 magpie-link start 启动"))
+		}
 		return e
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -165,9 +185,13 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	// 不带命令：人在终端里（或双击）运行时打开面板，服务管理器启动时保持前台运行。
+	interactive := term.IsTerminal(int(os.Stdin.Fd()))
 	command := "run"
 	if len(args) > 0 {
 		command = args[0]
+	} else if interactive {
+		command = "ui"
 	}
 	switch command {
 	case "help", "-h", "--help":
@@ -184,33 +208,71 @@ func run() error {
 	case "init":
 		fmt.Println(path)
 		return initialize(path)
+	case "logs":
+		return showLog(len(args) > 1 && args[1] == "-f")
+	case "uninstall":
+		if e := managedElsewhere(); e != nil {
+			return e
+		}
+		return uninstall(path)
+	}
+	var options installOptions
+	if command == "install" {
+		if err = managedElsewhere(); err != nil {
+			return err
+		}
+		if options, err = parseInstall(args[1:]); err != nil {
+			return err
+		}
+	}
+	configured := false
+	var w *wizard
+	if interactive {
+		w = newWizard()
+		switch command {
+		case "setup", "install", "start", "ui", "claude":
+			if needsSetup(path) {
+				if e := w.run(path); e != nil {
+					return e
+				}
+				configured = true
+			}
+		}
 	}
 	p, err := loadProfile(path)
 	if err != nil {
 		return err
 	}
 	switch command {
+	case "install":
+		return p.install(path, w, options)
 	case "run":
-		return p.serve(false, false)
+		return p.serve(false)
 	case "status":
 		return p.status()
 	case "tray":
-		return runTray(p)
-	case "ui":
-		if p.panelState() != nil {
-			fmt.Println(p.panelURL())
-			return openBrowser(p.panelURL())
-		}
-		e := p.serve(true, false)
-		if !errors.Is(e, errBusy) {
+		return runTray(p, path)
+	case "start", "ui":
+		if e := p.start(path); e != nil {
 			return e
 		}
-		// 端口已被占用：多半是后台实例刚启动、面板还没就绪，等它而不是报错。
-		if !p.waitPanel(10 * time.Second) {
+		fmt.Println(tr("Running in the background; this terminal can be closed. Stop it with magpie-link stop.", "已在后台运行，可以关掉这个终端。停止请运行 magpie-link stop。"))
+		fmt.Println(tr("Panel: ", "图形面板：") + p.panelURL())
+		if command == "start" {
+			return nil
+		}
+		return p.showPanel()
+	case "stop":
+		running, e := p.stop()
+		if e != nil {
 			return e
 		}
-		fmt.Println(p.panelURL())
-		return openBrowser(p.panelURL())
+		if running {
+			fmt.Println(tr("Stopped.", "已停止。"))
+		} else {
+			fmt.Println(tr("No instance is running.", "没有正在运行的实例。"))
+		}
+		return nil
 	case "wait": // 供安装脚本使用：等后台实例的面板就绪
 		if !p.waitPanel(20 * time.Second) {
 			return errors.New(tr("the background instance did not come up in time; check its log", "后台实例没有及时就绪，请查看它的日志"))
@@ -229,6 +291,9 @@ func run() error {
 		fmt.Println(tr("Reconnect requested. Check the result with status.", "已请求重连，可用 status 查看结果。"))
 		return nil
 	case "setup":
+		if configured {
+			return nil
+		}
 		if _, e := p.route(secrets{prompt: true, requireStore: true}); e != nil {
 			return e
 		}
@@ -257,12 +322,25 @@ func run() error {
 		}
 		return nil
 	case "claude":
+		claude, e := ensureClaude(w)
+		if e != nil {
+			return e
+		}
 		token, e := p.token()
 		if e != nil {
 			return e
 		}
-		if e := p.health(token); e != nil {
-			return fmt.Errorf(tr("run magpie-link reconnect to restore the tunnel: %w", "请运行 magpie-link reconnect 恢复隧道：%w"), e)
+		if p.health(token) != nil {
+			fmt.Fprintln(os.Stderr, tr("Starting the tunnel…", "正在启动隧道……"))
+			if e = p.start(path); e != nil {
+				return e
+			}
+			if e = p.waitConnected(40 * time.Second); e != nil {
+				return e
+			}
+			if e = p.health(token); e != nil {
+				return fmt.Errorf(tr("the tunnel is connected, but the gateway does not answer: %w", "隧道已连接，但网关没有应答：%w"), e)
+			}
 		}
 		onBun, restored, e := checkBunClaude()
 		if e != nil {
@@ -271,7 +349,7 @@ func run() error {
 		if restored {
 			fmt.Fprintln(os.Stderr, claudeRestored())
 		}
-		cmd := exec.Command("claude", args[1:]...)
+		cmd := exec.Command(claude, args[1:]...)
 		cmd.Stdin = os.Stdin
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
@@ -313,22 +391,22 @@ func run() error {
 		}
 		return nil
 	case "background":
-		dir, e := os.UserCacheDir()
+		detachConsole()
+		file, e := logFile()
 		if e != nil {
 			return e
 		}
-		dir = filepath.Join(dir, "MagpieLink")
-		if e = os.MkdirAll(dir, 0700); e != nil {
-			return e
+		if info, e := os.Stat(file); e == nil && info.Size() > 5<<20 {
+			os.Rename(file, file+".old") // 只留一份旧日志
 		}
-		f, e := os.OpenFile(filepath.Join(dir, "forward.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
+		f, e := os.OpenFile(file, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
 		if e != nil {
 			return e
 		}
 		defer f.Close()
 		log.SetOutput(f)
 		idle := len(args) > 1 && args[1] == "--idle"
-		if e := p.serve(false, idle); e != nil {
+		if e := p.serve(idle); e != nil {
 			log.Print(e)
 			return e
 		}
@@ -357,25 +435,14 @@ func (p Profile) reconnect(path string) error {
 	if !errors.As(err, &networkErr) || networkErr.Op != "dial" {
 		return err
 	}
-	exe, err := os.Executable()
-	if err != nil {
-		return err
-	}
 	// Wait for the control request before attempting SSH, even with no disconnect marker.
-	cmd := exec.Command(exe, "background", "--idle")
-	cmd.Env = append(os.Environ(), "MAGPIE_LINK_CONFIG="+path)
-	cmd.SysProcAttr = backgroundProcessAttrs()
-	if err := cmd.Start(); err != nil {
-		return fmt.Errorf(tr("could not start the local instance: %w", "无法启动本地实例：%w"), err)
-	}
-	_ = cmd.Process.Release()
-	if !p.waitPanel(10 * time.Second) {
-		return errors.New(tr("the local instance did not start its panel; check forward.log and the configured ports", "本地实例未能启动面板，请检查 forward.log 和配置的端口"))
+	if err := p.launch(path, true); err != nil {
+		return err
 	}
 	return p.requestControl("reconnect")
 }
 
-func (p Profile) serve(open, idle bool) error {
+func (p Profile) serve(idle bool) error {
 	local := loopback(p.LocalPort)
 	listener, e := net.Listen("tcp4", local)
 	if e != nil {
@@ -424,11 +491,8 @@ func (p Profile) serve(open, idle bool) error {
 		}
 		log.Printf(tr("The panel did not start: %v", "图形面板未启动：%v"), e)
 	} else {
-		go (&panel{p: p, t: t, started: time.Now(), hops: hops, control: control.set}).serve(ctx, l)
+		go (&panel{p: p, t: t, started: time.Now(), hops: hops, control: control.set, quit: cancel}).serve(ctx, l)
 		log.Print(tr("Panel: ", "图形面板：") + p.panelURL())
-		if open {
-			openBrowser(p.panelURL())
-		}
 	}
 	go p.keepCcgui(ctx, path)
 	go t.keepWarm(ctx, 2*time.Minute, func() error {
@@ -464,6 +528,10 @@ func (p Profile) serve(open, idle bool) error {
 func main() {
 	if e := run(); e != nil {
 		fmt.Fprintln(os.Stderr, e)
+		if len(os.Args) == 1 && ownsConsole() { // 双击启动：留住窗口，让人看到原因
+			fmt.Fprint(os.Stderr, tr("Press Enter to close this window.", "按回车键关闭窗口。"))
+			fmt.Scanln()
+		}
 		os.Exit(1)
 	}
 }

@@ -6,7 +6,7 @@ Use `magpie-link disconnect` or **Disconnect** in the panel to close SSH and all
 
 ## Configuration and credentials
 
-`magpie-link init` prints the path of your personal configuration and creates the template on first run. The default location is `~/Library/Application Support/magpie-link` on macOS, `~/.config/magpie-link` on Linux (`XDG_CONFIG_HOME` is honoured) and `%AppData%\magpie-link` on Windows. An existing file is never overwritten. For a second tunnel, `magpie-link -p work <command>` uses `work.json` in the same folder (give it its own `local_port`), and `MAGPIE_LINK_CONFIG` points at a file anywhere else.
+`magpie-link setup` asks for everything on first run, tests the login and writes your personal configuration; `start`, `ui`, `claude` and the install scripts do the same when there is no configuration yet. A host that is not in `known_hosts` is only accepted after you compare its fingerprint. Change the fields below by editing the file, then run `magpie-link stop` and `magpie-link start`. To write the file by hand from the beginning, `magpie-link init` creates a template and prints its path. The default location is `~/Library/Application Support/magpie-link` on macOS, `~/.config/magpie-link` on Linux (`XDG_CONFIG_HOME` is honoured) and `%AppData%\magpie-link` on Windows. An existing file is never overwritten. For a second tunnel, `magpie-link -p work <command>` uses `work.json` in the same folder (give it its own `local_port`), and `MAGPIE_LINK_CONFIG` points at a file anywhere else.
 
 | Field | What to enter |
 |---|---|
@@ -25,7 +25,7 @@ Use `magpie-link disconnect` or **Disconnect** in the panel to close SSH and all
 | `notifications` | Optional. `false` turns off the system notifications about a tunnel that stays down or comes back |
 | `ccgui` | Optional. `false` stops Magpie Link from maintaining its channel in CC GUI. See [Using CC GUI](#using-cc-gui) |
 
-`setup` asks for what the login needs: the SSH password (one per jump host as well) or the passphrase of an encrypted key, and the gateway token when the configuration requires it. They are stored in the macOS Keychain, the Windows Credential Manager or the Linux Secret Service, scoped by SSH address, account and fingerprint. A new computer needs them entered again. `password` and `token` replace one credential each. On a Linux desktop the Secret Service must be unlocked; a foreground `run` can keep the SSH password in memory until it exits when nothing can store it.
+With an existing configuration, `setup` asks for what the login needs: the SSH password (one per jump host as well) or the passphrase of an encrypted key, and the gateway token when the configuration requires it. They are stored in the macOS Keychain, the Windows Credential Manager or the Linux Secret Service, scoped by SSH address, account and fingerprint. A new computer needs them entered again. `password` and `token` replace one credential each. On a Linux desktop the Secret Service must be unlocked. Where there is no keychain, see [Linux without a desktop](#linux-without-a-desktop).
 
 ## Logging in
 
@@ -60,7 +60,7 @@ Each entry accepts an alias as `address` and may omit `host_fingerprint`, exactl
 
 ## The panel
 
-`magpie-link ui` opens `http://127.0.0.1:13426/` in your browser. If the tunnel is not running yet, the command starts it in the foreground first.
+`magpie-link ui` opens `http://127.0.0.1:13426/` in your browser. If the tunnel is not running yet, the command starts it in the background first; the terminal can be closed. `magpie-link stop` ends it.
 
 ![The panel](images/panel.png)
 
@@ -80,25 +80,42 @@ The panel listens only on `127.0.0.1`, rejects requests that do not address it b
 
 ## Tray icon and notifications
 
-`magpie-link tray` shows an icon in the menu bar or system tray for the instance that is already running: green when connected, amber while connecting or retrying, red when stopped, grey when nothing is running. Its menu opens the panel and reconnects. The tray is a separate small process that only reads the state, so closing it never touches the tunnel. The install scripts start it at login.
+`magpie-link tray` shows an icon in the menu bar or system tray for the instance that is already running: green when connected, amber while connecting or retrying, red when stopped, grey when nothing is running. Its menu opens the panel and reconnects, starting the instance if it is not running. The tray is a separate small process that only reads the state, so closing it never touches the tunnel. The install scripts start it at login.
 
 When the tunnel has been down for more than 20 seconds, when it comes back after that, and when it stops because of a rejected login or host key, the tunnel process sends a system notification. Short reconnects stay silent. Set `"notifications": false` to turn this off. Notifications use `osascript` on macOS, `notify-send` on Linux and a PowerShell toast on Windows.
 
 The macOS tray icon is part of the release archives and of the Homebrew build; a binary built with `CGO_ENABLED=0` has none.
 
-## Background service
+## Installing, upgrading and removing
 
-Finish `init` and the configuration first, and stop any foreground instance or older tunnel using the same port. Then run `sh install.sh` in the unpacked folder on macOS or Linux, or double-click `install.cmd` on Windows. The tunnel then starts at login and restarts if it crashes. With Homebrew, `brew services start magpie-link` does the same on macOS and Linux; use either the install script or Homebrew, not both, because they would compete for the same port.
+`magpie-link install` does the same on Windows, macOS and Linux; the one-line installers and the `install` scripts in the packages only call it. It asks for whatever is missing, copies the program, adds `ml` and `ml-reconnect`, makes the tunnel start at login, checks the connection and, if Claude Code is missing, offers to run its official installer. Everything belongs to your account; no administrator rights are needed. Run it again, or run the one-line installer again, to upgrade: the configuration is kept, and open `ml` sessions continue.
 
-| System | Check or restart | Logs and removal |
-|---|---|---|
-| macOS | `launchctl kickstart -k gui/$(id -u)/local.magpie-link` | Log in `~/Library/Logs/magpie-link.log`. To remove: `launchctl bootout gui/$(id -u)/local.magpie-link`, then delete `~/Library/LaunchAgents/local.magpie-link.plist` and `magpie-link`, `ml`, `ml-reconnect` in `~/.local/bin` |
-| Linux | `systemctl --user restart magpie-link` | `journalctl --user -u magpie-link`. To remove: `systemctl --user disable --now magpie-link`, delete `magpie-link.service` from the user unit folder and `magpie-link`, `ml`, `ml-reconnect` in `~/.local/bin`, then `systemctl --user daemon-reload` |
-| Windows | Run `ml-reconnect` or start the `MagpieLink` task in Task Scheduler | Log in `%LocalAppData%\MagpieLink\forward.log`. To remove: end and delete the `MagpieLink` and `MagpieLinkTray` tasks, then delete the program in `%LocalAppData%\MagpieLink` |
+| Task | On every system |
+|---|---|
+| Start, stop | `magpie-link start`, `magpie-link stop` |
+| Check | `magpie-link status` |
+| Log | `magpie-link logs`, or `logs -f` to follow it |
+| Remove | `magpie-link uninstall`. The configuration and the stored credentials stay |
+| Install without starting at login | `magpie-link install --no-service`; `ml` then starts the tunnel when needed |
 
-To upgrade, run the install script of the new package again. Your configuration is stored separately and is kept. On Windows the installer also works while a tunnel or an `ml` session is running: it stops the background tunnel and the tray icon, and open `ml` sessions keep the old program until they exit.
+Only these details differ:
 
-On Windows, `install.cmd -CommandsOnly` installs the command shortcuts without setting up credentials or starting the scheduled tasks. The shortcuts are installed in `WindowsPowerShell\Modules\MagpieLinkLauncher` under your Documents folder. Remove that directory, its user PATH entry, and the Magpie Link import from both PowerShell profiles to uninstall the shortcuts.
+| System | Program | Starts at login through | Log file |
+|---|---|---|---|
+| Windows | `%LocalAppData%\MagpieLink` | Scheduled tasks `MagpieLink` and `MagpieLinkTray` | `%LocalAppData%\MagpieLink\forward.log` |
+| macOS | `~/.local/bin` | LaunchAgents `local.magpie-link` and `local.magpie-link.tray` | `~/Library/Logs/MagpieLink/forward.log` |
+| Linux | `~/.local/bin` | systemd user service `magpie-link` | `~/.cache/MagpieLink/forward.log` |
+
+With Homebrew, use `brew services start magpie-link` instead of `install`, not both, because they would compete for the same port. A tunnel selected with `-p NAME` is not started at login; run `magpie-link -p NAME start`. If an older tunnel uses the same port, stop it first.
+
+### Linux without a desktop
+
+A server, a container or an SSH session works the same way, from the one-line installer to `ml`. The differences:
+
+- **Panel.** `magpie-link ui` prints the state in the terminal, and the `ssh -L` command that lets you open the panel in the browser of your own computer.
+- **Credentials.** Without a Secret Service, `setup` asks whether it may keep the password or token unencrypted in `~/.config/magpie-link/credentials`, readable only by your account. With `"ssh_auth": "key"` and an unencrypted key, or with `agent`, no password has to be stored.
+- **After logging out.** `install` turns on lingering for your account (`loginctl enable-linger`), so the tunnel also runs while nobody is logged in. `uninstall` leaves that setting on, because other services may use it; `loginctl disable-linger` turns it off.
+- **Without systemd.** Nothing starts at login; `ml` and `magpie-link start` start the tunnel when needed.
 
 ## How the tunnel stays up
 
@@ -110,14 +127,14 @@ On Windows, `install.cmd -CommandsOnly` installs the command shortcuts without s
 
 ## Starting Claude Code from a project
 
-Install Claude Code so that `claude` works in your terminal. The install scripts (`sh install.sh` on macOS and Linux, `install.cmd` on Windows) and Homebrew provide the same two commands on every system. Open a new terminal in your project, including the integrated terminal in VS Code, and run:
+When Claude Code is missing, `ml` shows the official install command and runs it if you agree. `magpie-link install` and Homebrew provide the same two commands on every system. Open a new terminal in your project, including the integrated terminal in VS Code, and run:
 
 ```sh
 ml             # start Claude Code through the tunnel
 ml-reconnect   # open a fresh SSH session
 ```
 
-On macOS and Linux the commands are small scripts in `~/.local/bin`; when that folder is not on your `PATH`, `install.sh` adds it to your shell's startup file (`~/.zshrc`, `~/.bash_profile` or `~/.bashrc`, otherwise `~/.profile`). Without installing, `/path/to/magpie-link claude` does the same as `ml`.
+On macOS and Linux the commands are small scripts in `~/.local/bin`; when that folder is not on your `PATH`, `install` adds it to your shell's startup file (`~/.zshrc`, `~/.bash_profile` or `~/.bashrc`, otherwise `~/.profile`). Without installing, `/path/to/magpie-link claude` does the same as `ml`. Both start the tunnel first when it is not running; a tunnel you disconnected by hand stays disconnected until `ml-reconnect`.
 
 `ml-reconnect` requests a fresh SSH session. When the panel is already running, check the connection with `magpie-link status`, then use `ml` to start Claude Code.
 
@@ -136,7 +153,7 @@ Arguments after `claude` are passed on, and the exit code is Claude Code's own. 
 
 ### The GUI package
 
-The `magpie-link-gui-…` ZIP has one more installer: `install-gui.cmd` on Windows, `sh install-gui.sh` on macOS and Linux. It runs the normal installation (tunnel at login, `ml`, `ml-reconnect`), then downloads CC GUI 1.2.7, checks the download against a SHA-256 checksum stored in the script, installs it for your account, starts it once and runs `magpie-link ccgui`. A computer that already has CC GUI keeps its version. CC GUI updates itself afterwards.
+The `magpie-link-gui-…` ZIP has one more installer: `install-gui.cmd` on Windows, `install-gui.command` on macOS, `sh install-gui.sh` on Linux. `magpie-link install --gui` is the same. It runs the normal installation (tunnel at login, `ml`, `ml-reconnect`), then downloads CC GUI 1.2.7, checks the download against a built-in SHA-256 checksum, installs it for your account, starts it once and runs `magpie-link ccgui`. A computer that already has CC GUI keeps its version. CC GUI updates itself afterwards.
 
 CC GUI offers packages for Windows x64, macOS (Apple silicon and Intel) and Linux x86_64 (AppImage, placed at `~/.local/bin/cc-gui`); on other systems the installer says so and you install CC GUI yourself. Its Windows installer is not code-signed, so the checksum is the only verification. On macOS the app goes to `~/Applications`.
 
@@ -146,7 +163,7 @@ Only Claude Code is set up. For CC GUI's portable mode, point `MAGPIE_LINK_CCGUI
 
 | Symptom | What to check |
 |---|---|
-| `cannot listen on 127.0.0.1:13425` | Another instance already runs. Use `magpie-link ui` or `status`; after upgrading from 0.1 run the install script again so the service uses the new program |
+| `cannot listen on 127.0.0.1:13425` | Another instance already runs. Use `magpie-link ui` or `status`, or end it with `magpie-link stop`; after upgrading from 0.1 run the install script again so the service uses the new program |
 | The panel says "Stopped" | Read the red message: update the password, check the key or the agent, or verify the host key, then press Reconnect |
 | "the SSH host is not in known_hosts" | Connect once with `ssh` to record the host key, or set `ssh_host_fingerprint` |
 | "no ssh-agent found" in the background service | The service does not see `SSH_AUTH_SOCK`; use `"ssh_auth": "key"` or export the variable to user services |
